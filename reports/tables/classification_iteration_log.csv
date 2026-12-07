@@ -10,5 +10,12 @@ Bagging,Run1_Baseline_Bagging,74a5ca8,completed_colab,"Chronological split + 18 
 Bagging,Run1_Tuned_Bagging,74a5ca8,completed_colab,"20-iter RandomizedSearchCV on ROC-AUC (n=200, max_depth=10, min_leaf=5, max_samples=0.5, min_freq=50)",0.6846,0.4792,0.1114,0.6945,0.6085,0.7411,0.2735,0.3995,0.7582,0.6713,kept
 Bagging,DR_PCA95,74a5ca8,completed_colab,"Validation DR check: PCA 95% variance (71 PCs)",0.5954,0.3899,0.1050,,,,,,,,dr_comparison
 Bagging,DR_LDA1,74a5ca8,completed_colab,"Validation DR check: supervised LDA (1 component)",0.6352,0.4289,0.1595,,,,,,,,dr_comparison
-RandomForest,Run1_Baseline_RF,pending,pending_colab_cpu,"Chronological split + 18 booking-time inputs (incl Agent, no Year) + default RandomForestClassifier(n_estimators=100)",,,,,,,,,,,pending
-RandomForest,Run1_Tuned_RF,pending,pending_colab_cpu,"25-iter RandomizedSearchCV on ROC-AUC + validation F1 threshold sweep",,,,,,,,,,,pending
+RandomForest,Run1_Baseline_RF,b9453fe,completed_colab,"Chronological split + 18 booking-time inputs (incl Agent, no Year) + default RandomForestClassifier(n_estimators=100)",0.6350,0.4301,0.1865,0.6690,0.6066,0.5886,0.3636,0.4495,0.7094,0.5590,baseline
+RandomForest,Run1_Tuned_RF,b9453fe,completed_colab,"25-iter RandomizedSearchCV on ROC-AUC (raw_tree, n=300, max_depth=12, min_leaf=1, max_features=0.5, min_freq=10, balanced_subsample, t=0.50)",0.6905,0.4776,0.2222,0.6727,0.6990,0.5402,0.8013,0.6454,0.7615,0.6684,kept
+RandomForest,Run1_Tuned_RF_ValThr,b9453fe,completed_colab,"Validation F1 threshold calibration check (thr=0.29 from winter val; hurt summer test vs t=0.50)",0.6905,0.4776,0.5318,0.6295,0.6824,0.5009,0.8883,0.6406,0.7615,0.6684,diagnostic
+RandomForest,DR_PCA95,b9453fe,completed_colab,"Validation DR check: PCA 95% variance (26 PCs)",0.6138,0.3988,0.1521,,,,,,,,dr_comparison
+RandomForest,DR_LDA1,b9453fe,completed_colab,"Validation DR check: supervised LDA (1 component)",0.6424,0.4416,0.2892,,,,,,,,dr_comparison
+XGBoost,Run1_Baseline_XGB,pending,pending_colab_cpu,"Chronological split + 18 booking-time inputs (incl Agent, no Year) + default XGBClassifier(tree_method=hist)",,,,,,,,,,,pending
+XGBoost,Run1_Tuned_XGB,pending,pending_colab_cpu,"35-iter RandomizedSearchCV on ROC-AUC (regularized hist XGBoost + scale_pos_weight) + val threshold diagnostic",,,,,,,,,,,pending
+KNN,Run1_Baseline_KNN,pending,pending_colab_cpu,"Chronological split + 18 booking-time inputs (incl Agent, no Year) + scaled default KNeighborsClassifier(algorithm=brute)",,,,,,,,,,,pending
+KNN,Run1_Tuned_KNN,pending,pending_colab_cpu,"18-iter RandomizedSearchCV on ROC-AUC (k, weights, euclidean/cosine/manhattan, min_agent_freq) + PCA/LDA DR evaluation",,,,,,,,,,,pending
