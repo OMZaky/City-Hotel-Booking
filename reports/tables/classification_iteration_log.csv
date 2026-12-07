@@ -1,0 +1,39 @@
+model_family,run_id,commit,status,change_summary,val_roc_auc,val_pr_auc,val_f1,test_accuracy,test_balanced_accuracy,test_precision,test_recall,test_f1,test_roc_auc,test_pr_auc,decision
+LogReg,Colleague_LogReg,main,colleague_reference,"Random 85/15 on raw H2.csv + snapshot leaks (DepositType, SpecialRequests, PrevCancels, ADR, AssignedRoom); omits Agent; deprecated penalty arg",0.8565,,,0.8091,,0.8560,0.6520,0.7400,,,reference_only
+LogReg,Run1_Baseline_LogReg,classification-models,completed_local,"Chronological split + 18 booking-time inputs (incl Agent, no Year) + default L2 (C=1.0, min_freq=50)",0.6511,0.4450,0.2870,0.6919,0.6484,0.6087,0.4789,0.5361,0.7460,0.6628,baseline
+LogReg,Run1_Tuned_LogReg,classification-models,completed_local,"54-fit GridSearchCV on ROC-AUC (C=10.0, class_weight=None, min_agent_freq=25)",0.6573,0.4554,0.2942,0.6854,0.6645,0.5758,0.5829,0.5793,0.7477,0.6602,kept
+LogReg,DR_PCA95,classification-models,completed_local,"Validation DR check: PCA 95% variance (90 PCs)",0.6301,0.4262,0.2702,,,,,,,,dr_comparison
+LogReg,DR_PCA90,classification-models,completed_local,"Validation DR check: PCA 90% variance (82 PCs)",0.6046,0.4051,0.1571,,,,,,,,dr_comparison
+LogReg,DR_LDA1,classification-models,completed_local,"Validation DR check: supervised LDA (1 component, Acc=0.7044)",0.6531,0.4537,0.2777,,,,,,,,dr_comparison
+Bagging,Colleague_Bagging,main,colleague_reference,"Random 85/15 on raw H2.csv (~39% twins) + snapshot leaks; omits Agent; untuned trees overfit Train 0.9902 -> Test 0.8708",,,,0.8708,,0.8710,0.8110,0.8400,,,reference_only
+Bagging,Run1_Baseline_Bagging,74a5ca8,completed_colab,"Chronological split + 18 booking-time inputs (incl Agent, no Year) + default BaggingClassifier(DecisionTreeClassifier)",0.6256,0.4077,0.2622,0.6722,0.6119,0.5928,0.3769,0.4608,0.6886,0.5538,baseline
+Bagging,Run1_Tuned_Bagging,74a5ca8,completed_colab,"20-iter RandomizedSearchCV on ROC-AUC (n=200, max_depth=10, min_leaf=5, max_samples=0.5, min_freq=50)",0.6846,0.4792,0.1114,0.6945,0.6085,0.7411,0.2735,0.3995,0.7582,0.6713,kept
+Bagging,DR_PCA95,74a5ca8,completed_colab,"Validation DR check: PCA 95% variance (71 PCs)",0.5954,0.3899,0.1050,,,,,,,,dr_comparison
+Bagging,DR_LDA1,74a5ca8,completed_colab,"Validation DR check: supervised LDA (1 component)",0.6352,0.4289,0.1595,,,,,,,,dr_comparison
+RandomForest,Run1_Baseline_RF,b9453fe,completed_colab,"Chronological split + 18 booking-time inputs (incl Agent, no Year) + default RandomForestClassifier(n_estimators=100)",0.6350,0.4301,0.1865,0.6690,0.6066,0.5886,0.3636,0.4495,0.7094,0.5590,baseline
+RandomForest,Run1_Tuned_RF,b9453fe,completed_colab,"25-iter RandomizedSearchCV on ROC-AUC (raw_tree, n=300, max_depth=12, min_leaf=1, max_features=0.5, min_freq=10, balanced_subsample, t=0.50)",0.6905,0.4776,0.2222,0.6727,0.6990,0.5402,0.8013,0.6454,0.7615,0.6684,kept
+RandomForest,Run1_Tuned_RF_ValThr,b9453fe,completed_colab,"Validation F1 threshold calibration check (thr=0.29 from winter val; hurt summer test vs t=0.50)",0.6905,0.4776,0.5318,0.6295,0.6824,0.5009,0.8883,0.6406,0.7615,0.6684,diagnostic
+RandomForest,DR_PCA95,b9453fe,completed_colab,"Validation DR check: PCA 95% variance (26 PCs)",0.6138,0.3988,0.1521,,,,,,,,dr_comparison
+RandomForest,DR_LDA1,b9453fe,completed_colab,"Validation DR check: supervised LDA (1 component)",0.6424,0.4416,0.2892,,,,,,,,dr_comparison
+XGBoost,Run1_Baseline_XGB,3c0f643,completed_colab,"Chronological split + 18 booking-time inputs (incl Agent, no Year) + default XGBClassifier(tree_method=hist)",0.6716,0.4644,0.2425,0.7120,0.6533,0.6800,0.4250,0.5231,0.7684,0.6930,baseline
+XGBoost,Run1_Tuned_XGB,3c0f643,completed_colab,"35-iter RandomizedSearchCV on ROC-AUC (raw_tree, n=600, lr=0.015, depth=5, mcw=8, sub=0.65, col=0.6, min_freq=25, spw=1.0, t=0.50)",0.7006,0.4935,0.1710,0.7102,0.6401,0.7142,0.3670,0.4849,0.7725,0.6951,kept
+XGBoost,Run1_Tuned_XGB_ValThr,3c0f643,completed_colab,"Validation F1 threshold diagnostic (thr=0.24 from winter val)",0.7006,0.4935,0.5295,0.5929,0.6564,0.4750,0.9039,0.6227,0.7725,0.6951,diagnostic
+XGBoost,DR_PCA95,3c0f643,completed_colab,"Validation DR check: PCA 95% variance (26 PCs)",0.6063,0.3964,0.1627,,,,,,,,dr_comparison
+XGBoost,DR_LDA1,3c0f643,completed_colab,"Validation DR check: supervised LDA (1 component)",0.6488,0.4361,0.1241,,,,,,,,dr_comparison
+XGBoost,Run2_Tuned_XGB_SPW1,bdef69e,completed_colab,"40-iter slow-LR RandomizedSearchCV on ROC-AUC (raw_tree, n=1200, lr=0.008, depth=5, mcw=8, sub=0.75, col=0.75, l2=8, l1=0.1, gamma=0.1, min_freq=20, spw=1.0, t=0.50)",0.7018,0.4938,0.1778,0.7091,0.6299,0.7555,0.3213,0.4509,0.7723,0.6944,kept
+XGBoost,Run2_Tuned_XGB_Balanced,bdef69e,completed_colab,"Run 2 winning XGB architecture with class-balanced scale_pos_weight=neg/pos (1.41 on final_train, t=0.50)",0.7006,0.4914,0.4495,0.6834,0.7009,0.5534,0.7687,0.6435,0.7724,0.6930,winner
+XGBoost,Run2_Tuned_XGB_ValThr,bdef69e,completed_colab,"Validation F1 threshold diagnostic (thr=0.31 from winter val)",0.7018,0.4938,0.5297,0.6494,0.6944,0.5169,0.8697,0.6484,0.7723,0.6944,diagnostic
+XGBoost,Run2_DR_PCA95,bdef69e,completed_colab,"Validation DR check: PCA 95% variance (26 PCs)",0.6047,0.3976,0.1558,,,,,,,,dr_comparison
+XGBoost,Run2_DR_LDA1,bdef69e,completed_colab,"Validation DR check: supervised LDA (1 component)",0.6447,0.4367,0.1526,,,,,,,,dr_comparison
+KNN,Run1_Baseline_KNN,b22593f,completed_colab,"Chronological split + 18 booking-time inputs (incl Agent, no Year) + scaled default KNeighborsClassifier(k=5, algorithm=brute)",0.5310,0.3166,0.1824,0.6049,0.5480,0.4560,0.3262,0.3803,0.5878,0.4350,baseline
+KNN,Run1_Tuned_KNN,b22593f,completed_colab,"18-iter RandomizedSearchCV on ROC-AUC (raw_numeric, k=101, distance, manhattan, min_freq=50, t=0.50)",0.5967,0.3794,0.1032,0.6887,0.6184,0.6540,0.3448,0.4515,0.7129,0.6218,kept
+KNN,Run1_Tuned_KNN_ValThr,b22593f,completed_colab,"Validation F1 threshold diagnostic (thr=0.22 from winter val)",0.5967,0.3794,0.4741,0.5202,0.6001,0.4312,0.9111,0.5854,0.7129,0.6218,diagnostic
+KNN,DR_PCA90,b22593f,completed_colab,"Validation DR check: PCA 90% variance (18 PCs)",0.5496,0.3349,0.1009,,,,,,,,dr_comparison
+KNN,DR_PCA95,b22593f,completed_colab,"Validation DR check: PCA 95% variance (26 PCs)",0.5570,0.3395,0.1186,,,,,,,,dr_comparison
+KNN,DR_LDA1,b22593f,completed_colab,"Validation DR check: supervised LDA (1 component, 6.7x faster)",0.5918,0.3803,0.2644,,,,,,,,dr_comparison
+MLP,Run1_Baseline_MLP,9f3aa4a,completed_colab,"Chronological split + 18 booking-time inputs (incl Agent, no Year) + scaled default MLPClassifier(64,32, early_stopping=True)",0.6377,0.4409,0.2028,0.6822,0.6173,0.6239,0.3646,0.4602,0.7112,0.6024,baseline
+MLP,Run1_Tuned_MLP,9f3aa4a,completed_colab,"20-iter RandomizedSearchCV on ROC-AUC (engineered, (128,), relu, alpha=0.5, lr=5e-4, batch=128, min_freq=25, t=0.50)",0.6494,0.4494,0.1542,0.7026,0.6569,0.6318,0.4789,0.5448,0.7540,0.6844,kept
+MLP,Run1_Tuned_MLP_ValThr,9f3aa4a,completed_colab,"Validation F1 threshold diagnostic (thr=0.20 from winter val)",0.6494,0.4494,0.4938,0.5359,0.6158,0.4409,0.9269,0.5975,0.7540,0.6844,diagnostic
+MLP,DR_PCA90,9f3aa4a,completed_colab,"Validation DR check: PCA 90% variance (15 PCs)",0.5962,0.3876,0.2562,,,,,,,,dr_comparison
+MLP,DR_PCA95,9f3aa4a,completed_colab,"Validation DR check: PCA 95% variance (23 PCs)",0.6103,0.4054,0.1786,,,,,,,,dr_comparison
+MLP,DR_LDA1,9f3aa4a,completed_colab,"Validation DR check: supervised LDA (1 component; beat original 0.6494, 3.8x faster)",0.6531,0.4537,0.1947,,,,,,,,dr_comparison

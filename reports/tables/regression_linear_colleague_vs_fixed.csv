@@ -1,4 +1,0 @@
-version,split_protocol,outlier_rule,features,test_mae,test_rmse,test_r2,notes
-Linear_regression.ipynb (OLS),Random 85/15 on full H2.csv,Pre-split 1.5xIQR on ADR & LeadTime by AssignedRoomType,9 groups (incl. DepositType; no Agent),15.4927,20.4439,0.686,Twin/future leakage + test ADR filtering; OLS tuning had 0 gain
-01_linear_regression.ipynb (OLS baseline),Chronological split (final_train -> test),Train-only ADR<=1000 (-1 row); val & test untouched,"11 booking-time groups (incl. Agent, no Year)",22.7543,30.0092,0.4808,Leakage-free OLS baseline (under-predicts 2017 inflation without Year)
-01_linear_regression.ipynb (Ridge tuned),Chronological split (final_train -> test),Train-only ADR<=1000 (-1 row); val & test untouched,18 booking-time inputs + cyclical calendar + ratios + ArrivalYear,16.4735,22.7507,0.7016,"L2-regularized Ridge + NonNegativeRegressor ({'model__estimator__alpha': 50.0, 'prep__transform__cat_agent__onehot__min_frequency': 25})"
