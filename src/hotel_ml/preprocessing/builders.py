@@ -32,6 +32,41 @@ class NonNegativeRegressor(BaseEstimator, RegressorMixin):
         return np.clip(preds, self.min_value, None)
 
 
+class ResidualHybridRegressor(BaseEstimator, RegressorMixin):
+    """Two-stage additive regressor: linear trend model plus non-linear residual booster."""
+
+    def __init__(self, linear_estimator=None, residual_estimator=None, min_value: float = 0.0) -> None:
+        self.linear_estimator = linear_estimator
+        self.residual_estimator = residual_estimator
+        self.min_value = min_value
+
+    def _fit_stage(self, estimator, X, target, sample_weight) -> None:
+        if sample_weight is None:
+            estimator.fit(X, target)
+        elif isinstance(estimator, Pipeline) and "model" in estimator.named_steps:
+            estimator.fit(X, target, model__sample_weight=sample_weight)
+        else:
+            estimator.fit(X, target, sample_weight=sample_weight)
+
+    def fit(self, X, y, sample_weight=None):
+        y_arr = np.asarray(y, dtype=float)
+        self.linear_estimator_ = clone(self.linear_estimator)
+        self.residual_estimator_ = clone(self.residual_estimator)
+        self._fit_stage(self.linear_estimator_, X, y_arr, sample_weight)
+        residuals = y_arr - np.asarray(self.linear_estimator_.predict(X), dtype=float)
+        self._fit_stage(self.residual_estimator_, X, residuals, sample_weight)
+        return self
+
+    def predict_components(self, X) -> tuple[np.ndarray, np.ndarray]:
+        linear_pred = np.asarray(self.linear_estimator_.predict(X), dtype=float)
+        residual_pred = np.asarray(self.residual_estimator_.predict(X), dtype=float)
+        return linear_pred, residual_pred
+
+    def predict(self, X) -> np.ndarray:
+        linear_pred, residual_pred = self.predict_components(X)
+        return np.clip(linear_pred + residual_pred, self.min_value, None)
+
+
 def _clip_non_negative_log1p(X: np.ndarray) -> np.ndarray:
     """Top-level picklable log1p helper safe for non-negative skewed features."""
     return np.log1p(np.clip(X, a_min=0.0, a_max=None))

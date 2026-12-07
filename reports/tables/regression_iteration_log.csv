@@ -15,5 +15,7 @@ XGBoost,Colleague_XGB,main,colleague_reference,"Crashed Cell 1 (ModuleNotFoundEr
 XGBoost,Run1_Baseline_XGB,025b62c,completed_colab,"Chronological split + default XGBRegressor(hist, cuda) on full engineered pipeline",22.9404,31.5318,0.3884,21.2510,27.7532,0.5560,,baseline
 XGBoost,Run1_Tuned_DropMonth_60d,025b62c,completed_colab,"Drop 12 ArrivalDateMonth dummies + 60-day recency weights (depth=4, lr=0.1, n=200, min_freq=100)",20.1106,28.0318,0.5167,20.4198,27.2707,0.5713,16.90,superseded
 XGBoost,Run2_RawTree_Unweighted,006aab3,completed_colab,"Drop ArrivalDateMonth + cyclical calendar (MonthSin/WeekSin proxy) + ratios + half_life=None (n=1000, depth=6, lr=0.1, reg_alpha=10, reg_lambda=5, std=21.32)",17.2865,24.3381,0.6357,20.8649,27.3956,0.5673,17.21,kept
-MLP,Run1_Baseline_MLP,queued,pending_colab_cpu,"Default MLPRegressor(100,) on full engineered pipeline (scale_numeric=True)",,,,,,,,pending_colab_cpu
-MLP,Run1_Tuned_MLP,queued,pending_colab_cpu,"20-iter RandomizedSearchCV on raw feature set (month=F, cyc=F, ratios=F) + strong L2 alpha [1..100] + NonNegativeRegressor",,,,,,,,pending_colab_cpu
+MLP,Run1_Baseline_MLP,9515ba3,completed_colab,"Default MLPRegressor(100,) on full engineered pipeline (scale_numeric=True)",19.6664,27.7268,0.5271,28.7743,34.2573,0.3235,27.02,baseline
+MLP,Run1_Tuned_MLP,9515ba3,completed_colab,"20-iter RandomizedSearchCV on raw feature set (128, relu, alpha=50, bs=512, lr=0.005, min_freq=100, std=26.97)",18.3958,25.0249,0.6148,24.0096,30.6057,0.4600,-14.46,kept
+Hybrid(Ridge+XGB),Run1_Baseline_Hybrid,queued,pending_colab_t4,"Stage 1 Ridge(alpha=50) + Stage 2 default XGBRegressor on residuals (Stage 2 year=False)",,,,,,,,pending_colab_t4
+Hybrid(Ridge+XGB),Run1_Tuned_Hybrid,queued,pending_colab_t4,"35-iter joint RandomizedSearchCV tuning Stage 1 Ridge alpha + Stage 2 XGBRegressor on residuals (Stage 2 year=False)",,,,,,,,pending_colab_t4

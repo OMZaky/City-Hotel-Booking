@@ -19,6 +19,7 @@ from hotel_ml.evaluation import (
 from hotel_ml.inference import build_booking_row
 from hotel_ml.preprocessing import (
     NonNegativeRegressor,
+    ResidualHybridRegressor,
     apply_training_target_cap,
     build_clustering_preprocessor,
     build_supervised_preprocessor,
@@ -286,6 +287,88 @@ def test_mlp_pipeline_smoke() -> None:
     preds = pipe.predict(X_va)
     assert preds.shape == (len(X_va),)
     assert np.all(np.isfinite(preds)) and np.all(preds >= 0.0)
+
+
+def test_residual_hybrid_regressor_search_and_joblib_roundtrip(tmp_path: Path) -> None:
+    import pandas as pd
+    from sklearn.model_selection import PredefinedSplit, RandomizedSearchCV
+    from xgboost import XGBRegressor
+
+    ds = load_task_datasets("regression")
+    X_tr = ds.X_train.iloc[:300].reset_index(drop=True)
+    y_tr = ds.y_train.iloc[:300].reset_index(drop=True)
+    X_va = ds.X_val.iloc[:100].reset_index(drop=True)
+    y_va = ds.y_val.iloc[:100].reset_index(drop=True)
+
+    lin_stage = Pipeline([
+        (
+            "prep",
+            build_supervised_preprocessor(
+                include_arrival_year=True,
+                include_arrival_month=True,
+                add_cyclical_calendar=True,
+                add_stay_guest_ratios=True,
+                scale_numeric=True,
+                sparse_output=False,
+                min_agent_frequency=20,
+            ),
+        ),
+        ("model", Ridge(alpha=50.0)),
+    ])
+    res_stage = Pipeline([
+        (
+            "prep",
+            build_supervised_preprocessor(
+                include_arrival_year=False,
+                include_arrival_month=False,
+                add_cyclical_calendar=False,
+                add_stay_guest_ratios=False,
+                scale_numeric=False,
+                sparse_output=False,
+                min_agent_frequency=20,
+            ),
+        ),
+        ("model", XGBRegressor(n_estimators=5, tree_method="hist", device="cpu", random_state=42)),
+    ])
+    hybrid = ResidualHybridRegressor(
+        linear_estimator=lin_stage,
+        residual_estimator=res_stage,
+        min_value=0.0,
+    )
+
+    X_dev = pd.concat([X_tr, X_va], axis=0, ignore_index=True)
+    y_dev = pd.concat([y_tr, y_va], axis=0, ignore_index=True)
+    cv = PredefinedSplit(test_fold=np.concatenate([np.full(len(X_tr), -1), np.zeros(len(X_va))]))
+
+    search = RandomizedSearchCV(
+        hybrid,
+        {
+            "linear_estimator__model__alpha": [50.0, 100.0],
+            "residual_estimator__model__max_depth": [3, 5],
+        },
+        n_iter=2,
+        scoring="neg_root_mean_squared_error",
+        cv=cv,
+        n_jobs=1,
+        refit=False,
+        random_state=42,
+        error_score="raise",
+    )
+    search.fit(X_dev, y_dev)
+    assert np.isfinite(search.best_score_)
+
+    hybrid.set_params(**search.best_params_)
+    hybrid.fit(X_tr, y_tr)
+    lin_p, res_p = hybrid.predict_components(X_va)
+    preds = hybrid.predict(X_va)
+    assert lin_p.shape == res_p.shape == preds.shape == (len(X_va),)
+    assert np.all(np.isfinite(preds)) and np.all(preds >= 0.0)
+
+    artifact = tmp_path / "hybrid_smoke.joblib"
+    joblib.dump(hybrid, artifact)
+    loaded = joblib.load(artifact)
+    np.testing.assert_allclose(loaded.predict(X_va), preds, rtol=1e-6, atol=1e-6)
+
 
 
 
