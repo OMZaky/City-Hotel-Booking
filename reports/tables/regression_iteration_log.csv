@@ -1,0 +1,17 @@
+model_family,run_id,commit,status,change_summary,val_mae,val_rmse,val_r2,test_mae,test_rmse,test_r2,mean_test_residual,decision
+Linear/Ridge,Colleague_OLS,main,colleague_reference,"Random 85/15 split + pre-split 1.5xIQR target filter + DepositType (leaky, omits Agent)",,,,15.4927,20.4439,0.6860,,reference_only
+Linear/Ridge,Run1_Baseline_OLS,9c5bc9f,completed_local,"Chronological split + 11 approved raw groups (includes Agent, excludes Year)",23.1534,29.7944,0.4540,22.7500,30.0100,0.4808,~18.00,baseline
+Linear/Ridge,Probe_Log1p_Ridge,9c5bc9f,val_probe,"Log1p(ADR) target transform + Ridge (hurt by 1.55% zero-ADR rows)",,,0.4580,,,,,reverted
+Linear/Ridge,Probe_Huber,9c5bc9f,val_probe,"Robust HuberRegressor loss on engineered features",,,0.4402,,,,,reverted
+Linear/Ridge,Probe_PostOHE_Scaler,9c5bc9f,val_probe,"Post-one-hot StandardScaler on sparse dummies",,,0.4484,,,,,reverted
+Linear/Ridge,Probe_Spline_RoomMonth,9c5bc9f,val_probe,"SplineTransformer + Room*Month interactions (re-triggered Year collinearity)",,,0.3906,,,,,reverted
+Linear/Ridge,Run2_Tuned_Ridge,9c5bc9f,completed_local,"Ridge(alpha=50, min_agent_freq=25) + Year + cyclical + ratios + NonNegativeRegressor",19.9787,27.1157,0.5477,16.4735,22.7507,0.7016,1.29,kept
+RandomForest,Colleague_RF,main,colleague_reference,"Random 85/15 split + pre-split IQR target filter + 960-fit GridSearch (hung 4h); broken PCA",,,,6.8553,13.0335,0.8724,,reference_only
+RandomForest,Run1_Baseline_RF,2b52083,completed_colab,"Chronological split + default RandomForestRegressor on full engineered pipeline",24.2653,33.6703,0.3027,21.6281,29.0829,0.5124,,baseline
+RandomForest,Run1_Tuned_RF,2b52083,completed_colab,"20-iter RandomizedSearchCV on PredefinedSplit (n_estimators=250, depth=18, leaf=2, max_feat=0.3)",21.8700,31.0700,0.4062,20.5200,27.6700,0.5586,16.95,superseded
+RandomForest,Run2_DropMonth_60dRecency,81daab5,completed_colab,"Drop 12 ArrivalDateMonth OHE dummies + 60-day recency sample_weight (depth=12, n=400, max_feat=0.7)",19.8905,28.4667,0.5016,20.1359,27.3430,0.5690,15.01,superseded
+RandomForest,Run3_RawTree_Unweighted,queued,pending_colab_cpu,"Drop ArrivalDateMonth + cyclical calendar (MonthSin/WeekSin proxy) + ratios + unweighted search + half-life sweep",,,,,,,,pending_colab_cpu
+XGBoost,Colleague_XGB,main,colleague_reference,"Crashed Cell 1 (ModuleNotFoundError xgboost) + Cell 10 bugs + 19440-fit grid; stale OLS outputs",,,,15.4927,20.4439,0.6860,,reference_only
+XGBoost,Run1_Baseline_XGB,025b62c,completed_colab,"Chronological split + default XGBRegressor(hist, cuda) on full engineered pipeline",22.9404,31.5318,0.3884,21.2510,27.7532,0.5560,,baseline
+XGBoost,Run1_Tuned_DropMonth_60d,025b62c,completed_colab,"Drop 12 ArrivalDateMonth dummies + 60-day recency weights (depth=4, lr=0.1, n=200, min_freq=100)",20.1106,28.0318,0.5167,20.4198,27.2707,0.5713,16.90,superseded
+XGBoost,Run2_RawTree_Unweighted,queued,pending_colab_t4,"Drop ArrivalDateMonth + cyclical calendar (MonthSin/WeekSin proxy) + ratios + unweighted search + half-life sweep",,,,,,,,pending_colab_t4
