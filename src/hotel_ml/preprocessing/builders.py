@@ -3,12 +3,68 @@
 from __future__ import annotations
 
 import numpy as np
+import pandas as pd
+from sklearn.base import BaseEstimator, RegressorMixin, clone
 from sklearn.compose import ColumnTransformer
 from sklearn.impute import SimpleImputer
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import FunctionTransformer, OneHotEncoder, StandardScaler
 
 from hotel_ml.features.transformers import BookingFeatureEngineer
+
+
+class NonNegativeRegressor(BaseEstimator, RegressorMixin):
+    """Wraps a regressor so predicted ADR values are clamped to >= 0."""
+
+    def __init__(self, estimator=None, min_value: float = 0.0) -> None:
+        self.estimator = estimator
+        self.min_value = min_value
+
+    def fit(self, X, y, sample_weight=None, **fit_params):
+        self.estimator_ = clone(self.estimator)
+        if sample_weight is not None:
+            fit_params["sample_weight"] = sample_weight
+        self.estimator_.fit(X, y, **fit_params)
+        return self
+
+    def predict(self, X) -> np.ndarray:
+        preds = self.estimator_.predict(X)
+        return np.clip(preds, self.min_value, None)
+
+
+class ResidualHybridRegressor(BaseEstimator, RegressorMixin):
+    """Two-stage additive regressor: linear trend model plus non-linear residual booster."""
+
+    def __init__(self, linear_estimator=None, residual_estimator=None, min_value: float = 0.0) -> None:
+        self.linear_estimator = linear_estimator
+        self.residual_estimator = residual_estimator
+        self.min_value = min_value
+
+    def _fit_stage(self, estimator, X, target, sample_weight) -> None:
+        if sample_weight is None:
+            estimator.fit(X, target)
+        elif isinstance(estimator, Pipeline) and "model" in estimator.named_steps:
+            estimator.fit(X, target, model__sample_weight=sample_weight)
+        else:
+            estimator.fit(X, target, sample_weight=sample_weight)
+
+    def fit(self, X, y, sample_weight=None):
+        y_arr = np.asarray(y, dtype=float)
+        self.linear_estimator_ = clone(self.linear_estimator)
+        self.residual_estimator_ = clone(self.residual_estimator)
+        self._fit_stage(self.linear_estimator_, X, y_arr, sample_weight)
+        residuals = y_arr - np.asarray(self.linear_estimator_.predict(X), dtype=float)
+        self._fit_stage(self.residual_estimator_, X, residuals, sample_weight)
+        return self
+
+    def predict_components(self, X) -> tuple[np.ndarray, np.ndarray]:
+        linear_pred = np.asarray(self.linear_estimator_.predict(X), dtype=float)
+        residual_pred = np.asarray(self.residual_estimator_.predict(X), dtype=float)
+        return linear_pred, residual_pred
+
+    def predict(self, X) -> np.ndarray:
+        linear_pred, residual_pred = self.predict_components(X)
+        return np.clip(linear_pred + residual_pred, self.min_value, None)
 
 
 def _clip_non_negative_log1p(X: np.ndarray) -> np.ndarray:
@@ -44,9 +100,24 @@ def apply_training_target_cap(
     raise ValueError(f"Unsupported mode '{mode}'. Choose 'drop' or 'clip'.")
 
 
+def compute_recency_weights(
+    X: pd.DataFrame,
+    *,
+    half_life_days: float | None = 90.0,
+) -> np.ndarray | None:
+    """Compute exponential recency weights strictly from booking dates in `X`."""
+    if half_life_days is None:
+        return None
+    booking_dates = pd.to_datetime(X["ArrivalDate"]) - pd.to_timedelta(X["LeadTime"], unit="D")
+    age_days = (booking_dates.max() - booking_dates).dt.days.to_numpy(dtype=float)
+    age_days = np.clip(age_days, a_min=0.0, a_max=None)
+    return np.exp(-np.log(2.0) * age_days / float(half_life_days))
+
+
 def build_supervised_preprocessor(
     *,
     include_arrival_year: bool = True,
+    include_arrival_month: bool = True,
     add_cyclical_calendar: bool = True,
     add_stay_guest_ratios: bool = True,
     scale_numeric: bool = True,
@@ -78,7 +149,10 @@ def build_supervised_preprocessor(
     if drop_collinear_totals:
         num_cols = [c for c in num_cols if c not in ("TotalNights", "TotalGuests")]
 
-    low_card_cats = [c for c in cat_cols if c != "Agent"]
+    low_card_cats = [
+        c for c in cat_cols
+        if c != "Agent" and (include_arrival_month or c != "ArrivalDateMonth")
+    ]
     high_card_cats = ["Agent"] if "Agent" in cat_cols else []
 
     num_steps: list[tuple[str, object]] = [("imputer", SimpleImputer(strategy="median"))]
