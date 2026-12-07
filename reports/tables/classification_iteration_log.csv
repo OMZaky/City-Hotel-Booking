@@ -15,7 +15,17 @@ RandomForest,Run1_Tuned_RF,b9453fe,completed_colab,"25-iter RandomizedSearchCV o
 RandomForest,Run1_Tuned_RF_ValThr,b9453fe,completed_colab,"Validation F1 threshold calibration check (thr=0.29 from winter val; hurt summer test vs t=0.50)",0.6905,0.4776,0.5318,0.6295,0.6824,0.5009,0.8883,0.6406,0.7615,0.6684,diagnostic
 RandomForest,DR_PCA95,b9453fe,completed_colab,"Validation DR check: PCA 95% variance (26 PCs)",0.6138,0.3988,0.1521,,,,,,,,dr_comparison
 RandomForest,DR_LDA1,b9453fe,completed_colab,"Validation DR check: supervised LDA (1 component)",0.6424,0.4416,0.2892,,,,,,,,dr_comparison
-XGBoost,Run1_Baseline_XGB,pending,pending_colab_cpu,"Chronological split + 18 booking-time inputs (incl Agent, no Year) + default XGBClassifier(tree_method=hist)",,,,,,,,,,,pending
-XGBoost,Run1_Tuned_XGB,pending,pending_colab_cpu,"35-iter RandomizedSearchCV on ROC-AUC (regularized hist XGBoost + scale_pos_weight) + val threshold diagnostic",,,,,,,,,,,pending
-KNN,Run1_Baseline_KNN,pending,pending_colab_cpu,"Chronological split + 18 booking-time inputs (incl Agent, no Year) + scaled default KNeighborsClassifier(algorithm=brute)",,,,,,,,,,,pending
-KNN,Run1_Tuned_KNN,pending,pending_colab_cpu,"18-iter RandomizedSearchCV on ROC-AUC (k, weights, euclidean/cosine/manhattan, min_agent_freq) + PCA/LDA DR evaluation",,,,,,,,,,,pending
+XGBoost,Run1_Baseline_XGB,3c0f643,completed_colab,"Chronological split + 18 booking-time inputs (incl Agent, no Year) + default XGBClassifier(tree_method=hist)",0.6716,0.4644,0.2425,0.7120,0.6533,0.6800,0.4250,0.5231,0.7684,0.6930,baseline
+XGBoost,Run1_Tuned_XGB,3c0f643,completed_colab,"35-iter RandomizedSearchCV on ROC-AUC (raw_tree, n=600, lr=0.015, depth=5, mcw=8, sub=0.65, col=0.6, min_freq=25, spw=1.0, t=0.50)",0.7006,0.4935,0.1710,0.7102,0.6401,0.7142,0.3670,0.4849,0.7725,0.6951,kept
+XGBoost,Run1_Tuned_XGB_ValThr,3c0f643,completed_colab,"Validation F1 threshold diagnostic (thr=0.24 from winter val)",0.7006,0.4935,0.5295,0.5929,0.6564,0.4750,0.9039,0.6227,0.7725,0.6951,diagnostic
+XGBoost,DR_PCA95,3c0f643,completed_colab,"Validation DR check: PCA 95% variance (26 PCs)",0.6063,0.3964,0.1627,,,,,,,,dr_comparison
+XGBoost,DR_LDA1,3c0f643,completed_colab,"Validation DR check: supervised LDA (1 component)",0.6488,0.4361,0.1241,,,,,,,,dr_comparison
+XGBoost,Run2_Tuned_XGB,pending,pending_colab_cpu,"40-iter focused slow-LR RandomizedSearchCV (lr 0.008..0.03, n 500..1200, sub 0.55..0.75) + balanced spw=neg/pos comparison",,,,,,,,,,,pending
+KNN,Run1_Baseline_KNN,b22593f,completed_colab,"Chronological split + 18 booking-time inputs (incl Agent, no Year) + scaled default KNeighborsClassifier(k=5, algorithm=brute)",0.5310,0.3166,0.1824,0.6049,0.5480,0.4560,0.3262,0.3803,0.5878,0.4350,baseline
+KNN,Run1_Tuned_KNN,b22593f,completed_colab,"18-iter RandomizedSearchCV on ROC-AUC (raw_numeric, k=101, distance, manhattan, min_freq=50, t=0.50)",0.5967,0.3794,0.1032,0.6887,0.6184,0.6540,0.3448,0.4515,0.7129,0.6218,kept
+KNN,Run1_Tuned_KNN_ValThr,b22593f,completed_colab,"Validation F1 threshold diagnostic (thr=0.22 from winter val)",0.5967,0.3794,0.4741,0.5202,0.6001,0.4312,0.9111,0.5854,0.7129,0.6218,diagnostic
+KNN,DR_PCA90,b22593f,completed_colab,"Validation DR check: PCA 90% variance (18 PCs)",0.5496,0.3349,0.1009,,,,,,,,dr_comparison
+KNN,DR_PCA95,b22593f,completed_colab,"Validation DR check: PCA 95% variance (26 PCs)",0.5570,0.3395,0.1186,,,,,,,,dr_comparison
+KNN,DR_LDA1,b22593f,completed_colab,"Validation DR check: supervised LDA (1 component, 6.7x faster)",0.5918,0.3803,0.2644,,,,,,,,dr_comparison
+MLP,Run1_Baseline_MLP,pending,pending_colab_cpu,"Chronological split + 18 booking-time inputs (incl Agent, no Year) + scaled default MLPClassifier(64,32, early_stopping=True)",,,,,,,,,,,pending
+MLP,Run1_Tuned_MLP,pending,pending_colab_cpu,"20-iter RandomizedSearchCV on ROC-AUC (architecture, L2 alpha, lr, batch_size, activation, min_agent_freq) + PCA 90%/95% & LDA 1D check",,,,,,,,,,,pending
