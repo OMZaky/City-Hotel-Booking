@@ -1,0 +1,32 @@
+# Task A: Regression (ADR) configuration — Omar Zaky
+task: "regression"
+target: "ADR"
+random_state: 42
+primary_metric: "rmse"
+metrics:
+  - mae
+  - mse
+  - rmse
+  - r2
+
+features:
+  include_arrival_year: true
+  add_cyclical_calendar: true
+  add_stay_guest_ratios: true
+  min_agent_frequency: 50
+  # Optional training-only cap on extreme data-entry error (ADR=5400 in train.csv);
+  # validation.csv and test.csv targets are NEVER filtered or modified.
+  train_target_upper_cap: 1000.0
+
+models:
+  - linear_regression
+  - ridge
+  - random_forest
+  - xgboost
+  - mlp
+
+tuning:
+  strategy: "randomized"
+  n_iter: 25
+  scoring: "neg_root_mean_squared_error"
+  n_jobs: -1

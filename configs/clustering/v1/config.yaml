@@ -1,0 +1,52 @@
+# Task C: Unsupervised Clustering configuration — Omar Zaky
+task: "clustering"
+random_state: 42
+
+# Strictly booking-time attributes; IsCanceled, ADR, and post-booking fields are NEVER inputs.
+features:
+  numerical:
+    - LeadTime
+    - StaysInWeekendNights
+    - StaysInWeekNights
+    - Adults
+    - Children
+    - Babies
+  log1p_numerical:
+    - LeadTime
+    - StaysInWeekendNights
+    - StaysInWeekNights
+  binary:
+    - HasCompany
+  categorical:
+    - Meal
+    - MarketSegment
+    - DistributionChannel
+    - ReservedRoomType
+    - CustomerType
+
+data:
+  # K-Means & GMM use full cleaned H2 (78,676 rows); Agglomerative uses documented stratified sample
+  source: "data/processed/H2.csv"
+  agglomerative_sample_size: 5000
+  silhouette_sample_size: 10000
+
+algorithms:
+  kmeans:
+    baseline:
+      n_clusters: 4
+      use_log1p: false
+    search_k: [2, 3, 4, 5, 6, 7, 8]
+  agglomerative:
+    baseline:
+      n_clusters: 4
+      linkage: "ward"
+      use_log1p: false
+    search_k: [2, 3, 4, 5, 6, 7, 8]
+    search_linkage: ["ward", "average", "complete"]
+  gmm:
+    baseline:
+      n_components: 4
+      covariance_type: "diag"
+      use_log1p: false
+    search_k: [2, 3, 4, 5, 6, 7, 8]
+    search_covariance: ["diag", "tied", "full"]

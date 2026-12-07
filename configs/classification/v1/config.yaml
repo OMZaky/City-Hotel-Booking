@@ -1,0 +1,33 @@
+# Task B: Classification (IsCanceled) configuration — Omar Zaky
+task: "classification"
+target: "IsCanceled"
+random_state: 42
+primary_metric: "roc_auc"
+metrics:
+  - accuracy
+  - precision
+  - recall
+  - f1
+  - roc_auc
+  - pr_auc
+
+features:
+  # Dropped for classification because test is 2017 while train is 2015-2016
+  include_arrival_year: false
+  add_cyclical_calendar: true
+  add_stay_guest_ratios: true
+  min_agent_frequency: 50
+
+models:
+  - logistic_regression
+  - bagging
+  - random_forest
+  - xgboost
+  - knn
+  - mlp
+
+tuning:
+  strategy: "randomized"
+  n_iter: 25
+  scoring: "roc_auc"
+  n_jobs: -1
