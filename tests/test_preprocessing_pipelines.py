@@ -255,4 +255,38 @@ def test_xgboost_pipeline_with_recency_weights_and_randomized_search() -> None:
     assert np.isfinite(search.best_score_)
 
 
+def test_mlp_pipeline_smoke() -> None:
+    from sklearn.neural_network import MLPRegressor
+
+    ds = load_task_datasets("regression")
+    X_tr = ds.X_train.iloc[:300].reset_index(drop=True)
+    y_tr = ds.y_train.iloc[:300].reset_index(drop=True)
+    X_va = ds.X_val.iloc[:100].reset_index(drop=True)
+
+    prep = build_supervised_preprocessor(
+        include_arrival_year=True,
+        include_arrival_month=False,
+        add_cyclical_calendar=False,
+        add_stay_guest_ratios=False,
+        scale_numeric=True,
+        sparse_output=False,
+        min_agent_frequency=20,
+    )
+    pipe = Pipeline([
+        ("prep", prep),
+        (
+            "model",
+            NonNegativeRegressor(
+                MLPRegressor(hidden_layer_sizes=(16,), alpha=10.0, max_iter=5, random_state=42),
+                min_value=0.0,
+            ),
+        ),
+    ])
+    pipe.fit(X_tr, y_tr)
+    preds = pipe.predict(X_va)
+    assert preds.shape == (len(X_va),)
+    assert np.all(np.isfinite(preds)) and np.all(preds >= 0.0)
+
+
+
 
