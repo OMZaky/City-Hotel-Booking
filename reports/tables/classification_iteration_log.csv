@@ -5,3 +5,6 @@ LogReg,Run1_Tuned_LogReg,classification-models,completed_local,"54-fit GridSearc
 LogReg,DR_PCA95,classification-models,completed_local,"Validation DR check: PCA 95% variance (90 PCs)",0.6301,0.4262,0.2702,,,,,,,,dr_comparison
 LogReg,DR_PCA90,classification-models,completed_local,"Validation DR check: PCA 90% variance (82 PCs)",0.6046,0.4051,0.1571,,,,,,,,dr_comparison
 LogReg,DR_LDA1,classification-models,completed_local,"Validation DR check: supervised LDA (1 component, Acc=0.7044)",0.6531,0.4537,0.2777,,,,,,,,dr_comparison
+Bagging,Colleague_Bagging,main,colleague_reference,"Random 85/15 on raw H2.csv (~39% twins) + snapshot leaks; omits Agent; untuned trees overfit Train 0.9902 -> Test 0.8708",,,,0.8708,,0.8710,0.8110,0.8400,,,reference_only
+Bagging,Run1_Baseline_Bagging,queued,pending_colab_cpu,"Chronological split + 18 booking-time inputs (incl Agent, no Year) + default BaggingClassifier(DecisionTreeClassifier)",,,,,,,,,,,pending_colab_cpu
+Bagging,Run1_Tuned_Bagging,queued,pending_colab_cpu,"20-iter RandomizedSearchCV on ROC-AUC tuning tree depth/leaf/class_weight + bagging sampling",,,,,,,,,,,pending_colab_cpu
