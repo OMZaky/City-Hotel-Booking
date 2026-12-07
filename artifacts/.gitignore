@@ -1,0 +1,5 @@
+# Keep serialized models/pipelines local for live demo; exclude from git and submission ZIP
+*
+!.gitignore
+!.gitkeep
+!*/

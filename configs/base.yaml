@@ -1,0 +1,71 @@
+# Shared project configuration for CSE382 City Hotel (H2) end-to-end pipeline
+project:
+  name: "City Hotel (H2) End-to-End ML System"
+  version: "v1"
+  random_state: 42
+
+paths:
+  raw_data: "data/raw/H2.csv"
+  processed_dir: "data/processed"
+  artifacts_dir: "artifacts"
+  outputs_dir: "outputs"
+  reports_tables_dir: "reports/tables"
+  reports_figures_dir: "reports/figures"
+  reports_final_dir: "reports/final"
+
+splits:
+  validation_start: "2016-07-01"
+  test_start: "2017-01-01"
+  test_end: "2017-05-01"
+  # Expanding-window calendar cutoffs strictly inside development period (< 2017-01-01)
+  cv_cutoffs:
+    - train_end: "2016-01-01"
+      val_end: "2016-04-01"
+    - train_end: "2016-04-01"
+      val_end: "2016-07-01"
+    - train_end: "2016-07-01"
+      val_end: "2016-10-01"
+    - train_end: "2016-10-01"
+      val_end: "2017-01-01"
+
+schema:
+  approved_inputs:
+    - LeadTime
+    - ArrivalDateYear
+    - ArrivalDateMonth
+    - ArrivalDateWeekNumber
+    - ArrivalDateDayOfMonth
+    - ArrivalDate
+    - StaysInWeekendNights
+    - StaysInWeekNights
+    - Adults
+    - Children
+    - Babies
+    - Meal
+    - MarketSegment
+    - DistributionChannel
+    - ReservedRoomType
+    - Agent
+    - CustomerType
+    - HasCompany
+  targets:
+    regression: "ADR"
+    classification: "IsCanceled"
+  forbidden_columns:
+    - ReservationStatus
+    - ReservationStatusDate
+    - Country
+    - AssignedRoomType
+    - BookingChanges
+    - DepositType
+    - DaysInWaitingList
+    - IsRepeatedGuest
+    - PreviousCancellations
+    - PreviousBookingsNotCanceled
+    - RequiredCarParkingSpaces
+    - TotalOfSpecialRequests
+
+plotting:
+  seaborn_style: "whitegrid"
+  seaborn_palette: "deep"
+  dpi: 150

@@ -1,0 +1,15 @@
+# Section 9: PCA & LDA Dimensionality Reduction configuration — Omar Zaky
+task: "dimensionality"
+random_state: 42
+
+pca:
+  variance_thresholds: [0.85, 0.90, 0.95]
+  default_variance_ratio: 0.95
+
+regression_pca_models:
+  - ridge
+  - mlp
+
+classification_pca_lda_models:
+  - logistic_regression
+  - mlp

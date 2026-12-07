@@ -1,0 +1,28 @@
+{
+  "cleaning_audit": {
+    "raw_rows": 79330,
+    "removed_no_adults": 390,
+    "removed_no_nights": 264,
+    "removed_negative_adr": 0,
+    "removed_status_conflict": 0,
+    "cleaned_rows": 78676,
+    "total_removed": 654
+  },
+  "split_integrity": {
+    "train_rows": 31007,
+    "validation_rows": 9272,
+    "test_rows": 13321,
+    "final_train_rows": 50912,
+    "train_val_exact_overlap": 0,
+    "train_test_exact_overlap": 0,
+    "final_train_test_exact_overlap": 0,
+    "chronological_boundaries_ok": true
+  },
+  "train_anomalies": {
+    "train_adr_over_500_count": 1,
+    "train_adr_max": 5400.0,
+    "train_babies_over_2_count": 2,
+    "train_market_segment_undefined": 2,
+    "train_distribution_channel_undefined": 4
+  }
+}
