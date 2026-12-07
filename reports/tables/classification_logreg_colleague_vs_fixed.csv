@@ -1,0 +1,4 @@
+version,split_protocol,features,test_accuracy,test_roc_auc,notes
+LogReg.ipynb (colleague),Random 85/15 stratified on full H2.csv (~39% twins),"Pre-split get_dummies + snapshot leaks (DepositType, SpecialRequests, PrevCancels, ADR, AssignedRoom) + omits Agent",0.8091,0.8565,CV AUC reported on leaky random split; deprecated penalty arg warning; zero test PR-AUC / timing
+06_logreg_classification.ipynb (Baseline),"Chronological split (final_train -> test, 0% twins)","18 booking-time inputs + cyclical + ratios (incl. Agent, no Year)",0.6919,0.746,"PR-AUC=0.6628, F1=0.5361"
+06_logreg_classification.ipynb (Tuned),Chronological PredefinedSplit tuned on ROC-AUC,"18 booking-time inputs + cyclical + ratios (incl. Agent, no Year)",0.6854,0.7477,"PR-AUC=0.6602, F1=0.5793 ({'model__C': 10.0, 'model__class_weight': None, 'prep__transform__cat_agent__onehot__min_frequency': 25})"

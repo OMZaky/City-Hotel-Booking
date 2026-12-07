@@ -1,0 +1,7 @@
+model_family,run_id,commit,status,change_summary,val_roc_auc,val_pr_auc,val_f1,test_accuracy,test_balanced_accuracy,test_precision,test_recall,test_f1,test_roc_auc,test_pr_auc,decision
+LogReg,Colleague_LogReg,main,colleague_reference,"Random 85/15 on raw H2.csv + snapshot leaks (DepositType, SpecialRequests, PrevCancels, ADR, AssignedRoom); omits Agent; deprecated penalty arg",0.8565,,,0.8091,,0.8560,0.6520,0.7400,,,reference_only
+LogReg,Run1_Baseline_LogReg,classification-models,completed_local,"Chronological split + 18 booking-time inputs (incl Agent, no Year) + default L2 (C=1.0, min_freq=50)",0.6511,0.4450,0.2870,0.6919,0.6484,0.6087,0.4789,0.5361,0.7460,0.6628,baseline
+LogReg,Run1_Tuned_LogReg,classification-models,completed_local,"54-fit GridSearchCV on ROC-AUC (C=10.0, class_weight=None, min_agent_freq=25)",0.6573,0.4554,0.2942,0.6854,0.6645,0.5758,0.5829,0.5793,0.7477,0.6602,kept
+LogReg,DR_PCA95,classification-models,completed_local,"Validation DR check: PCA 95% variance (90 PCs)",0.6301,0.4262,0.2702,,,,,,,,dr_comparison
+LogReg,DR_PCA90,classification-models,completed_local,"Validation DR check: PCA 90% variance (82 PCs)",0.6046,0.4051,0.1571,,,,,,,,dr_comparison
+LogReg,DR_LDA1,classification-models,completed_local,"Validation DR check: supervised LDA (1 component, Acc=0.7044)",0.6531,0.4537,0.2777,,,,,,,,dr_comparison
