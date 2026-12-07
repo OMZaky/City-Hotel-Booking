@@ -10,3 +10,5 @@ Bagging,Run1_Baseline_Bagging,74a5ca8,completed_colab,"Chronological split + 18 
 Bagging,Run1_Tuned_Bagging,74a5ca8,completed_colab,"20-iter RandomizedSearchCV on ROC-AUC (n=200, max_depth=10, min_leaf=5, max_samples=0.5, min_freq=50)",0.6846,0.4792,0.1114,0.6945,0.6085,0.7411,0.2735,0.3995,0.7582,0.6713,kept
 Bagging,DR_PCA95,74a5ca8,completed_colab,"Validation DR check: PCA 95% variance (71 PCs)",0.5954,0.3899,0.1050,,,,,,,,dr_comparison
 Bagging,DR_LDA1,74a5ca8,completed_colab,"Validation DR check: supervised LDA (1 component)",0.6352,0.4289,0.1595,,,,,,,,dr_comparison
+RandomForest,Run1_Baseline_RF,pending,pending_colab_cpu,"Chronological split + 18 booking-time inputs (incl Agent, no Year) + default RandomForestClassifier(n_estimators=100)",,,,,,,,,,,pending
+RandomForest,Run1_Tuned_RF,pending,pending_colab_cpu,"25-iter RandomizedSearchCV on ROC-AUC + validation F1 threshold sweep",,,,,,,,,,,pending
