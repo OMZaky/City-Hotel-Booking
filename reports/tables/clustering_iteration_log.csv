@@ -1,0 +1,5 @@
+model_family,run_id,commit,status,sample_rows,change_summary,n_clusters,min_cluster_share,silhouette,davies_bouldin,calinski_harabasz,fit_sec,decision
+KMeans,Run1_Baseline_KMeans,pending,pending_colab_cpu,78676,"Full cleaned H2 booking-time inputs + default KMeans(k=4, use_log1p=False)",,,,,,,pending
+KMeans,Run1_Tuned_KMeans,pending,pending_colab_cpu,78676,"Sweep k in 2..8 x use_log1p x pca_mode (select highest Silhouette with min_cluster_share >= 0.02)",,,,,,,pending
+Agglomerative,Run1_Baseline_Agg,pending,pending_colab_cpu,5000,"Stratified 5000-row sample + default AgglomerativeClustering(k=4, linkage=ward, use_log1p=False)",,,,,,,pending
+Agglomerative,Run1_Tuned_Agg,pending,pending_colab_cpu,5000,"Sweep k in 2..8 x linkage (ward/average/complete) x use_log1p + pca90 + dendrogram",,,,,,,pending
