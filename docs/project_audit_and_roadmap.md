@@ -47,7 +47,8 @@
 4. **Model Comparison Policy:** Never edit or replace colleagues' notebooks; implement Omar's clean leakage-free versions of **all** colleagues' models + our chosen models + Neural Networks (MLP) + E-Means (pending exact algorithm confirmation: EM/GMM vs. Fuzzy C-Means) and report side-by-side **Colleague Notebook vs. Leakage-Free `omar_zaky`** comparisons.
 5. **Application Interface:** **Streamlit web application (`app.py`)** as the primary interactive end-to-end application, backed by modular `src/hotel_ml/` pipelines and saved `.joblib` artifacts (plus a thin reproducible runner for README/ZIP artifact regeneration).
 6. **Visualization Library:** Use **Seaborn** (`seaborn>=0.13`) consistently across EDA, model evaluation, confusion matrices, residuals, PCA/LDA, and clustering plots (with `matplotlib`/`scipy` only where Seaborn has no native primitive, e.g., hierarchical dendrogram).
-7. **Workspace Skills Installed (`.agents/skills/`):**
+7. **Writing & Code Style:** Keep notebook markdown notes and code comments short, direct, and natural (no long essays, no AI-style clichés or em-dashes, minimal practical comments only).
+8. **Workspace Skills Installed (`.agents/skills/`):**
    - `scikit-learn`: Adapted from `docs/SKILL.md` for our `.venv`, Python 3.14 / sklearn 1.9+, XGBoost, Seaborn, and chronological H2 workflow (removed broken links to nonexistent reference scripts).
    - `cse382-leakage-and-protocol`: Enforces the 18-feature contract, banned columns, chronological cutoffs, target-filter prohibition, and clustering unsupervised rules.
    - `streamlit-ml-app`: Enforces thin UI over `src/hotel_ml/`, `@st.cache_resource` artifact loading (no retraining on startup), schema-aligned booking forms, and all 8 PDF Section 13 views.
