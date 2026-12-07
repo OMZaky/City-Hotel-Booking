@@ -1,6 +1,6 @@
 {
   "selected_linear_model": "Ridge",
-  "used_groups": [
+  "ols_used_groups": [
     "ReservedRoomType",
     "MarketSegment",
     "ArrivalWeekNumber",
@@ -8,27 +8,27 @@
     "Meal",
     "CustomerType",
     "Children",
-    "DistributionChannel",
     "LeadTime",
+    "DistributionChannel",
     "Adults",
     "StaysWeekNights"
   ],
   "best_params": {
-    "model__alpha": 0.01,
-    "prep__cat_agent__onehot__min_frequency": 100
+    "model__estimator__alpha": 50.0,
+    "prep__transform__cat_agent__onehot__min_frequency": 25
   },
-  "pca_k90": 44,
-  "pca_k95": 48,
+  "pca_k90": 82,
+  "pca_k95": 90,
   "test_ols": {
-    "mae": 22.830638591948738,
-    "mse": 902.8267038087305,
-    "rmse": 30.04707479620488,
-    "r2": 0.47953070596281444
+    "mae": 22.754340838450062,
+    "mse": 900.5531565893424,
+    "rmse": 30.009217860339884,
+    "r2": 0.4808413799949882
   },
   "test_tuned": {
-    "mae": 22.828873881452775,
-    "mse": 903.012118080395,
-    "rmse": 30.050160034189418,
-    "r2": 0.4794238167506649
+    "mae": 16.47349101336006,
+    "mse": 517.5932890637949,
+    "rmse": 22.75067667265734,
+    "r2": 0.7016133742821917
   }
 }

@@ -3,12 +3,30 @@
 from __future__ import annotations
 
 import numpy as np
+from sklearn.base import BaseEstimator, RegressorMixin, clone
 from sklearn.compose import ColumnTransformer
 from sklearn.impute import SimpleImputer
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import FunctionTransformer, OneHotEncoder, StandardScaler
 
 from hotel_ml.features.transformers import BookingFeatureEngineer
+
+
+class NonNegativeRegressor(BaseEstimator, RegressorMixin):
+    """Wraps a regressor so predicted ADR values are clamped to >= 0."""
+
+    def __init__(self, estimator=None, min_value: float = 0.0) -> None:
+        self.estimator = estimator
+        self.min_value = min_value
+
+    def fit(self, X, y, **fit_params):
+        self.estimator_ = clone(self.estimator)
+        self.estimator_.fit(X, y, **fit_params)
+        return self
+
+    def predict(self, X) -> np.ndarray:
+        preds = self.estimator_.predict(X)
+        return np.clip(preds, self.min_value, None)
 
 
 def _clip_non_negative_log1p(X: np.ndarray) -> np.ndarray:
