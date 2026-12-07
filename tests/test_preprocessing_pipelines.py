@@ -18,9 +18,11 @@ from hotel_ml.evaluation import (
 )
 from hotel_ml.inference import build_booking_row
 from hotel_ml.preprocessing import (
+    NonNegativeRegressor,
     apply_training_target_cap,
     build_clustering_preprocessor,
     build_supervised_preprocessor,
+    compute_recency_weights,
 )
 
 
@@ -146,4 +148,60 @@ def test_data_diagnostics_and_seaborn_eda_figures() -> None:
     assert diag["train_anomalies"]["train_babies_over_2_count"] == 2
     for fig_name in ("eda_train_overview", "eda_train_correlations", "split_censoring_and_drift"):
         assert Path(diag["figures"][fig_name]).exists()
+
+
+def test_drop_arrival_month_and_recency_weights_with_randomized_search() -> None:
+    from sklearn.ensemble import RandomForestRegressor
+    from sklearn.model_selection import PredefinedSplit, RandomizedSearchCV
+
+    ds = load_task_datasets("regression")
+    X_tr = ds.X_train.iloc[:400].reset_index(drop=True)
+    y_tr = ds.y_train.iloc[:400].reset_index(drop=True)
+    X_va = ds.X_val.iloc[:150].reset_index(drop=True)
+    y_va = ds.y_val.iloc[:150].reset_index(drop=True)
+
+    prep = build_supervised_preprocessor(
+        include_arrival_year=True,
+        include_arrival_month=False,
+        add_cyclical_calendar=True,
+        scale_numeric=False,
+        min_agent_frequency=20,
+    )
+    prep.fit(X_tr)
+    feat_names = list(prep.named_steps["transform"].get_feature_names_out())
+    assert not any("ArrivalDateMonth" in f for f in feat_names)
+    assert any("ArrivalDateWeekNumber" in f for f in feat_names)
+    assert any("MonthSin" in f for f in feat_names)
+
+    w_tr = compute_recency_weights(X_tr, half_life_days=90.0)
+    assert w_tr is not None and w_tr.shape == (len(X_tr),)
+    assert np.all((w_tr > 0.0) & (w_tr <= 1.0))
+    assert np.isclose(w_tr.max(), 1.0)
+    assert compute_recency_weights(X_tr, half_life_days=None) is None
+
+    import pandas as pd
+
+    X_dev = pd.concat([X_tr, X_va], axis=0, ignore_index=True)
+    y_dev = pd.concat([y_tr, y_va], axis=0, ignore_index=True)
+    cv = PredefinedSplit(test_fold=np.concatenate([np.full(len(X_tr), -1), np.zeros(len(X_va))]))
+    w_dev = np.concatenate([w_tr, np.ones(len(X_va), dtype=float)])
+
+    pipe = Pipeline([
+        ("prep", prep),
+        ("model", NonNegativeRegressor(RandomForestRegressor(n_estimators=5, random_state=42), min_value=0.0)),
+    ])
+    search = RandomizedSearchCV(
+        pipe,
+        {"model__estimator__max_depth": [4, 6]},
+        n_iter=2,
+        scoring="neg_root_mean_squared_error",
+        cv=cv,
+        n_jobs=1,
+        refit=False,
+        random_state=42,
+        error_score="raise",
+    )
+    search.fit(X_dev, y_dev, model__sample_weight=w_dev)
+    assert np.isfinite(search.best_score_)
+
 

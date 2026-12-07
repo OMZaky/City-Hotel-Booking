@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import numpy as np
+import pandas as pd
 from sklearn.base import BaseEstimator, RegressorMixin, clone
 from sklearn.compose import ColumnTransformer
 from sklearn.impute import SimpleImputer
@@ -19,8 +20,10 @@ class NonNegativeRegressor(BaseEstimator, RegressorMixin):
         self.estimator = estimator
         self.min_value = min_value
 
-    def fit(self, X, y, **fit_params):
+    def fit(self, X, y, sample_weight=None, **fit_params):
         self.estimator_ = clone(self.estimator)
+        if sample_weight is not None:
+            fit_params["sample_weight"] = sample_weight
         self.estimator_.fit(X, y, **fit_params)
         return self
 
@@ -62,9 +65,24 @@ def apply_training_target_cap(
     raise ValueError(f"Unsupported mode '{mode}'. Choose 'drop' or 'clip'.")
 
 
+def compute_recency_weights(
+    X: pd.DataFrame,
+    *,
+    half_life_days: float | None = 90.0,
+) -> np.ndarray | None:
+    """Compute exponential recency weights strictly from booking dates in `X`."""
+    if half_life_days is None:
+        return None
+    booking_dates = pd.to_datetime(X["ArrivalDate"]) - pd.to_timedelta(X["LeadTime"], unit="D")
+    age_days = (booking_dates.max() - booking_dates).dt.days.to_numpy(dtype=float)
+    age_days = np.clip(age_days, a_min=0.0, a_max=None)
+    return np.exp(-np.log(2.0) * age_days / float(half_life_days))
+
+
 def build_supervised_preprocessor(
     *,
     include_arrival_year: bool = True,
+    include_arrival_month: bool = True,
     add_cyclical_calendar: bool = True,
     add_stay_guest_ratios: bool = True,
     scale_numeric: bool = True,
@@ -96,7 +114,10 @@ def build_supervised_preprocessor(
     if drop_collinear_totals:
         num_cols = [c for c in num_cols if c not in ("TotalNights", "TotalGuests")]
 
-    low_card_cats = [c for c in cat_cols if c != "Agent"]
+    low_card_cats = [
+        c for c in cat_cols
+        if c != "Agent" and (include_arrival_month or c != "ArrivalDateMonth")
+    ]
     high_card_cats = ["Agent"] if "Agent" in cat_cols else []
 
     num_steps: list[tuple[str, object]] = [("imputer", SimpleImputer(strategy="median"))]
