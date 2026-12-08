@@ -1,4 +1,4 @@
-"""Tests for model registry, GUI selection config, inference, and multipage Streamlit UI."""
+"""Tests for model registry, inference, and simplified multipage Streamlit app."""
 
 from __future__ import annotations
 
@@ -11,18 +11,13 @@ from streamlit.testing.v1 import AppTest
 
 from hotel_ml.data import APPROVED_INPUT_COLUMNS
 from hotel_ml.inference import (
-    all_artifact_status,
     artifact_status,
     build_booking_row,
     predict_adr,
     predict_cancellation,
     predict_segment,
 )
-from hotel_ml.registry import (
-    get_model_metrics,
-    load_gui_selection,
-    save_gui_selection,
-)
+from hotel_ml.registry import get_champion, get_model_metrics, get_models
 
 APP_PAGES = [
     "views/overview.py",
@@ -72,49 +67,36 @@ def test_build_booking_row_enforces_schema_and_scope() -> None:
         )
 
 
-def test_registry_selection_roundtrip_and_metrics(tmp_path: Path) -> None:
-    cfg_path = tmp_path / "gui_models.yaml"
-    custom = {
-        "champions": {
-            "regression": "ridge",
-            "classification": "random_forest",
-            "clustering": "gmm",
-        },
-        "displayed_models": {
-            "regression": ["ridge", "hybrid_ridge_xgb"],
-            "classification": ["random_forest", "xgboost_balanced"],
-            "clustering": ["gmm", "kmeans"],
-        },
-    }
-    saved = save_gui_selection(custom, config_path=cfg_path)
-    reloaded = load_gui_selection(config_path=cfg_path)
-    assert reloaded == saved
-    assert reloaded["champions"]["regression"] == "ridge"
+def test_registry_and_metrics_lookup() -> None:
+    assert get_champion("regression").model_id == "hybrid_ridge_xgb"
+    assert get_champion("classification").model_id == "xgboost_balanced"
+    assert get_champion("clustering").model_id == "kmeans"
+    assert len(get_models("regression")) == 5
+    assert len(get_models("classification")) == 7
+    assert len(get_models("clustering")) == 3
 
     reg_metrics = get_model_metrics("regression", "ridge")
     assert "r2" in reg_metrics and reg_metrics["r2"] > 0.65
 
 
 def test_saved_artifacts_predict_across_champions_and_alternatives() -> None:
-    status = artifact_status()
-    assert all(info["exists"] for info in status.values())
-    all_rows = all_artifact_status()
-    assert len(all_rows) == 15
-    assert all(row["exists"] for row in all_rows)
+    rows = artifact_status()
+    assert len(rows) == 15
+    assert all(r["exists"] for r in rows)
 
-    row = _sample_booking()
+    booking = _sample_booking()
     for mid in ("hybrid_ridge_xgb", "ridge", "xgboost"):
-        adr = predict_adr(row, model_id=mid)
+        adr = predict_adr(booking, model_id=mid)
         assert np.isfinite(adr) and adr >= 0.0
 
     for cid in ("xgboost_balanced", "xgboost_calibrated", "logreg", "random_forest"):
-        clf_res = predict_cancellation(row, threshold=0.50, model_id=cid)
+        clf_res = predict_cancellation(booking, threshold=0.50, model_id=cid)
         assert 0.0 <= clf_res["probability"] <= 1.0
         assert clf_res["prediction"] in (0, 1)
 
-    km_seg = predict_segment(row, model_id="kmeans")
-    gmm_seg = predict_segment(row, model_id="gmm")
-    em_seg = predict_segment(row, model_id="emeans")
+    km_seg = predict_segment(booking, model_id="kmeans")
+    gmm_seg = predict_segment(booking, model_id="gmm")
+    em_seg = predict_segment(booking, model_id="emeans")
     assert 0 <= km_seg["cluster_id"] < 6
     assert 0 <= gmm_seg["cluster_id"] < 3
     assert 0 <= em_seg["cluster_id"] < 2
@@ -141,7 +123,7 @@ def test_streamlit_dynamic_model_selection_and_audit() -> None:
         at.segmented_control(key="comparison_view").set_value(view).run()
         assert not at.exception, f"Comparison view '{view}' failed: {at.exception}"
 
-    # ADR predictor: switching presets and switching to Ridge dynamically works
+    # ADR predictor: switching presets and switching to Ridge works
     at.switch_page("views/adr_predictor.py").run()
     assert not at.exception
     at.segmented_control(key="adr_preset").set_value("3-adult group").run()
@@ -150,17 +132,17 @@ def test_streamlit_dynamic_model_selection_and_audit() -> None:
     assert not at.exception
     assert len(at.metric) == 3
 
-    # Cancellation predictor: switching dynamically to another registered classifier works
+    # Cancellation predictor: switching to another classifier works
     at.switch_page("views/cancellation_predictor.py").run()
     assert not at.exception
     at.selectbox(key="clf_selected_model").select("random_forest").run()
     assert not at.exception
     assert len(at.metric) == 2
 
-    # Clustering explorer: switching primary model dynamically to emeans works
+    # Clustering explorer: switching to emeans works
     at.switch_page("views/clustering_explorer.py").run()
     assert not at.exception
-    at.selectbox(key="clust_primary_model").select("emeans").run()
+    at.selectbox(key="clust_selected_model").select("emeans").run()
     assert not at.exception
 
     # Leakage audit: two separate schema tables with zero missing cells

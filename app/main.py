@@ -5,7 +5,7 @@ from __future__ import annotations
 import streamlit as st
 
 from common import TABLES_DIR, load_json_cached
-from hotel_ml.inference import all_artifact_status
+from hotel_ml.inference import artifact_status
 
 st.set_page_config(
     page_icon=":material/hotel:",
@@ -53,7 +53,7 @@ pages = {
             icon=":material/payments:",
             url_path="adr_predictor",
             help=(
-                "Predict nightly ADR using any enabled regression model "
+                "Predict nightly ADR using any registered regression model "
                 "with live decomposition or benchmark comparison."
             ),
         ),
@@ -63,7 +63,7 @@ pages = {
             icon=":material/event_busy:",
             url_path="cancellation_predictor",
             help=(
-                "Score booking cancellation risk using any enabled classifier "
+                "Score booking cancellation risk using any registered classifier "
                 "and an adjustable probability threshold."
             ),
         ),
@@ -73,8 +73,8 @@ pages = {
             icon=":material/hub:",
             url_path="clustering_explorer",
             help=(
-                "Assign a booking to unsupervised segments across any enabled "
-                "clustering algorithm and inspect post-hoc spreads."
+                "Assign a booking to unsupervised segments across any registered "
+                "clustering model and inspect post-hoc spreads."
             ),
         ),
     ],
@@ -85,8 +85,8 @@ pages = {
             icon=":material/model_training:",
             url_path="artifacts_pipeline",
             help=(
-                "Choose displayed models and active champions, inspect .joblib "
-                "artifacts, and rebuild selected or all ML models."
+                "Inspect saved .joblib artifacts on disk and rebuild "
+                "champions, selected models, or all models locally."
             ),
         ),
         st.Page(
@@ -95,7 +95,7 @@ pages = {
             icon=":material/verified_user:",
             url_path="leakage_audit",
             help=(
-                "Summary of your selected champion models alongside the 18 approved "
+                "Summary of champion models alongside the 18 approved "
                 "booking-time inputs and excluded post-booking leakage columns."
             ),
         ),
@@ -105,19 +105,18 @@ pages = {
 current_page = st.navigation(pages, position="sidebar")
 
 with st.sidebar:
-    records = all_artifact_status()
-    displayed_records = [r for r in records if r["is_displayed"]]
-    ready_count = sum(1 for r in displayed_records if r["exists"])
-    total_count = len(displayed_records)
+    records = artifact_status()
+    ready_count = sum(1 for r in records if r["exists"])
+    total_count = len(records)
     if total_count > 0 and ready_count == total_count:
         st.badge(
-            f"{ready_count}/{total_count} active models ready",
+            f"{ready_count}/{total_count} models ready",
             icon=":material/check_circle:",
             color="green",
         )
     else:
         st.badge(
-            f"{ready_count}/{total_count} active models ready",
+            f"{ready_count}/{total_count} models ready",
             icon=":material/warning:",
             color="orange",
         )

@@ -1,4 +1,4 @@
-"""Live cancellation risk classification predictor backed by selectable registry models."""
+"""Live cancellation risk classification predictor backed by registered models."""
 
 from __future__ import annotations
 
@@ -8,21 +8,20 @@ from common import (
     booking_input_form,
     format_model_option,
     get_cached_model,
-    render_train_missing_button,
     show_figure,
 )
-from hotel_ml.inference import all_artifact_status, predict_cancellation
-from hotel_ml.registry import get_model_metrics, get_model_spec, load_gui_selection
+from hotel_ml.inference import artifact_status, predict_cancellation
+from hotel_ml.registry import get_champion, get_model, get_model_metrics, get_models
 
 st.caption(
-    "Estimate booking cancellation probability using any enabled classifier and an adjustable "
+    "Estimate booking cancellation probability using any registered classifier and an adjustable "
     "decision threshold."
 )
 
-selection = load_gui_selection()
-champ_id = selection["champions"]["classification"]
-displayed_ids = selection["displayed_models"]["classification"]
-spec_by_id = {s["model_id"]: s for s in all_artifact_status(task="classification")}
+specs = get_models("classification")
+model_ids = [s.model_id for s in specs]
+champ_id = get_champion("classification").model_id
+spec_by_id = {s["model_id"]: s for s in artifact_status("classification")}
 
 form_col, result_col = st.columns([1.35, 1.0], gap="medium")
 
@@ -31,16 +30,16 @@ with form_col:
 
 with result_col.container(border=True):
     st.markdown("**Scoring settings and risk forecast**")
-    default_idx = displayed_ids.index(champ_id) if champ_id in displayed_ids else 0
+    default_idx = model_ids.index(champ_id) if champ_id in model_ids else 0
     chosen_raw = st.selectbox(
         "Classification model",
-        displayed_ids,
+        model_ids,
         index=default_idx,
-        format_func=lambda mid: format_model_option(get_model_spec("classification", mid), champ_id),
+        format_func=lambda mid: format_model_option(get_model("classification", mid)),
         key="clf_selected_model",
     )
     selected_id = chosen_raw if isinstance(chosen_raw, str) else champ_id
-    selected_spec = get_model_spec("classification", selected_id)
+    selected_spec = get_model("classification", selected_id)
     st.caption(selected_spec.description)
 
     threshold = st.slider(
@@ -52,13 +51,14 @@ with result_col.container(border=True):
         key="clf_threshold",
     )
 
-    art_info = spec_by_id.get(selected_id, {})
-    if not art_info.get("exists", False):
-        render_train_missing_button(
-            "classification", selected_id, selected_spec.display_name, "train_clf_missing"
+    if not spec_by_id.get(selected_id, {}).get("exists", False):
+        st.warning(
+            f"Missing artifact for `{selected_spec.display_name}`. "
+            f"Run `python run_pipeline.py --task classification --models {selected_id}` or open Artifacts and pipeline.",
+            icon=":material/warning:",
         )
     else:
-        model = get_cached_model(selected_id, task="classification")
+        model = get_cached_model("classification", selected_id)
         res = predict_cancellation(booking_df, threshold=threshold, model_id=selected_id, model=model)
         prob_pct = round(res["probability"] * 100.0, 1)
 

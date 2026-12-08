@@ -28,7 +28,7 @@ from hotel_ml.preprocessing import (
     apply_training_target_cap,
     build_supervised_preprocessor,
 )
-from hotel_ml.registry import get_artifact_path, get_model_spec, get_models_for_task
+from hotel_ml.registry import get_artifact_path, get_model, get_models
 
 
 def _build_hybrid() -> ResidualHybridRegressor:
@@ -223,7 +223,7 @@ def train_regression_models(model_ids: Iterable[str] | None = None) -> dict[str,
     selected = (
         list(model_ids)
         if model_ids is not None
-        else [s.model_id for s in get_models_for_task("regression")]
+        else [s.model_id for s in get_models("regression")]
     )
     ds = load_task_datasets("regression")
     x_ft, y_ft, _ = apply_training_target_cap(
@@ -239,7 +239,7 @@ def train_regression_models(model_ids: Iterable[str] | None = None) -> dict[str,
     trained_results: dict[str, Any] = {}
 
     for mid in selected:
-        spec = get_model_spec("regression", mid)
+        spec = get_model("regression", mid)
         est = build_regression_model(mid)
         est.fit(x_ft, y_ft)
         preds = est.predict(ds.X_test)
@@ -271,12 +271,6 @@ def train_regression_models(model_ids: Iterable[str] | None = None) -> dict[str,
                 title="Hybrid Ridge + XGBoost Test Diagnostics",
                 save_path=fig_dir / "reg_hybrid_residuals.png",
             )
-            write_json(out_dir / "champion_metrics.json", trained_results[mid])
 
     write_json(metrics_path, all_metrics)
     return trained_results
-
-
-def train_regression_champion() -> dict[str, Any]:
-    """Fit the default Hybrid Ridge + XGBoost champion regressor."""
-    return train_regression_models(("hybrid_ridge_xgb",))["hybrid_ridge_xgb"]

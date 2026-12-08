@@ -2,19 +2,18 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 from typing import Literal
 
 import pandas as pd
 import streamlit as st
 
 from hotel_ml.data import APPROVED_INPUT_COLUMNS, FORBIDDEN_COLUMNS
-from hotel_ml.inference import all_artifact_status
-from hotel_ml.registry import get_model_metrics, get_model_spec, load_gui_selection
+from hotel_ml.inference import artifact_status
+from hotel_ml.registry import get_champion, get_model_metrics, get_models
 
 st.caption(
-    "Summary of your active champion models alongside the strict booking-time feature contract "
-    "and excluded post-booking leakage columns."
+    "Summary of champion models configured in `MODEL_REGISTRY` alongside the strict booking-time "
+    "feature contract and excluded post-booking leakage columns."
 )
 
 APPROVED_GROUPS: dict[str, str] = {
@@ -60,77 +59,44 @@ TASK_HEADERS = {
 }
 
 
-@dataclass(frozen=True)
-class ChampionCard:
-    task_label: str
-    badge: str
-    color: Literal["green", "blue"]
-    model: str
-    highlights: tuple[str, ...]
-    rationale: str
-
-
-def _build_highlights(task: str, metrics: dict[str, float]) -> tuple[str, ...]:
+def _highlights(task: str, metrics: dict[str, float]) -> list[str]:
+    lines: list[str] = []
     if task == "regression":
-        parts = []
         if "r2" in metrics:
-            parts.append(f"Test R2: {metrics['r2']:.4f}")
+            lines.append(f"Test R2: {metrics['r2']:.4f}")
         if "rmse" in metrics and "mae" in metrics:
-            parts.append(f"RMSE: €{metrics['rmse']:.2f} | MAE: €{metrics['mae']:.2f}")
-        elif "rmse" in metrics:
-            parts.append(f"RMSE: €{metrics['rmse']:.2f}")
-        return tuple(parts) or ("Metrics recorded after training",)
-    if task == "classification":
-        parts = []
+            lines.append(f"RMSE: €{metrics['rmse']:.2f} | MAE: €{metrics['mae']:.2f}")
+    elif task == "classification":
         if "roc_auc" in metrics:
             pr = f" | PR-AUC: {metrics['pr_auc']:.4f}" if "pr_auc" in metrics else ""
-            parts.append(f"Test ROC-AUC: {metrics['roc_auc']:.4f}{pr}")
+            lines.append(f"Test ROC-AUC: {metrics['roc_auc']:.4f}{pr}")
         if "balanced_accuracy" in metrics and "f1" in metrics:
-            parts.append(f"BalAcc: {metrics['balanced_accuracy']:.2%} | F1: {metrics['f1']:.4f}")
-        if "ece_10bin" in metrics:
-            parts.append(f"ECE: {metrics['ece_10bin']:.4f}")
-        return tuple(parts) or ("Metrics recorded after training",)
-
-    parts = []
-    if "silhouette" in metrics:
-        k_txt = f"k={int(metrics['n_clusters'])}" if "n_clusters" in metrics else ""
-        parts.append(f"{k_txt} | Silhouette: {metrics['silhouette']:.4f}".strip(" |"))
-    if "adr_spread_eur" in metrics:
-        parts.append(f"ADR spread: €{metrics['adr_spread_eur']:.2f}")
-    if "cancel_spread_pp" in metrics:
-        parts.append(f"Cancel spread: {metrics['cancel_spread_pp']:.2f} pp")
-    return tuple(parts) or ("Metrics recorded after training",)
+            lines.append(f"BalAcc: {metrics['balanced_accuracy']:.2%} | F1: {metrics['f1']:.4f}")
+    else:
+        if "silhouette" in metrics:
+            k_txt = f"k={int(metrics['n_clusters'])} | " if "n_clusters" in metrics else ""
+            lines.append(f"{k_txt}Silhouette: {metrics['silhouette']:.4f}")
+        if "adr_spread_eur" in metrics:
+            lines.append(f"ADR spread: €{metrics['adr_spread_eur']:.2f}")
+        if "cancel_spread_pp" in metrics:
+            lines.append(f"Cancel spread: {metrics['cancel_spread_pp']:.2f} pp")
+    return lines or ["Metrics recorded after training"]
 
 
-selection = load_gui_selection()
-status_map = {(r["task"], r["model_id"]): r["exists"] for r in all_artifact_status()}
-
-cards: list[ChampionCard] = []
-for task in ("regression", "classification", "clustering"):
-    champ_id = selection["champions"][task]
-    spec = get_model_spec(task, champ_id)
-    metrics = get_model_metrics(task, champ_id)
-    ready = status_map.get((task, champ_id), False)
-    disp_count = len(selection["displayed_models"][task])
-    cards.append(
-        ChampionCard(
-            task_label=TASK_HEADERS[task],
-            badge="Ready champion" if ready else "Artifact missing",
-            color="green" if ready else "blue",
-            model=spec.display_name,
-            highlights=(*_build_highlights(task, metrics), f"Enabled in GUI: {disp_count} model(s)"),
-            rationale=spec.description,
-        )
-    )
-
+status_map = {(r["task"], r["model_id"]): r["exists"] for r in artifact_status()}
 cols = st.columns(3)
-for col, item in zip(cols, cards, strict=True):
+for col, task in zip(cols, ("regression", "classification", "clustering"), strict=True):
+    spec = get_champion(task)
+    metrics = get_model_metrics(task, spec.model_id)
+    ready = status_map.get((task, spec.model_id), False)
+    badge_color: Literal["green", "blue"] = "green" if ready else "blue"
+    bullets = [*_highlights(task, metrics), f"Registered models: {len(get_models(task))}"]
     with col.container(border=True, height="stretch"):
-        st.badge(item.badge, icon=":material/verified:", color=item.color)
-        st.subheader(item.task_label)
-        st.markdown(f"**{item.model}**")
-        st.markdown("\n".join(f"- {h}" for h in item.highlights))
-        st.caption(item.rationale)
+        st.badge("Ready champion" if ready else "Artifact missing", icon=":material/verified:", color=badge_color)
+        st.subheader(TASK_HEADERS[task])
+        st.markdown(f"**{spec.display_name}**")
+        st.markdown("\n".join(f"- {b}" for b in bullets))
+        st.caption(spec.description)
 
 st.space("small")
 

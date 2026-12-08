@@ -35,30 +35,6 @@ def _save_and_close(fig: plt.Figure, save_path: Path | None, dpi: int = 150) -> 
     return save_path
 
 
-def plot_model_comparison(
-    df: pd.DataFrame,
-    *,
-    x_col: str,
-    y_col: str,
-    hue_col: str = "stage",
-    title: str,
-    ylabel: str,
-    save_path: Path | None = None,
-) -> Path | None:
-    """Seaborn grouped bar chart comparing baseline vs. tuned models."""
-    apply_seaborn_theme()
-    fig, ax = plt.subplots(figsize=(9, 4.8))
-    sns.barplot(data=df, x=x_col, y=y_col, hue=hue_col, ax=ax)
-    ax.set_title(title, fontsize=13, fontweight="bold")
-    ax.set_xlabel("")
-    ax.set_ylabel(ylabel)
-    ax.tick_params(axis="x", rotation=15)
-    for container in ax.containers:
-        ax.bar_label(container, fmt="%.3f", padding=2, fontsize=8)
-    ax.legend(title="", frameon=True)
-    return _save_and_close(fig, save_path)
-
-
 def plot_actual_vs_predicted(
     y_true: np.ndarray,
     y_pred: np.ndarray,

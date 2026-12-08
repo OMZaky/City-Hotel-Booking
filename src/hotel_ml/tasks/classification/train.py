@@ -26,7 +26,7 @@ from hotel_ml.evaluation import (
     write_json,
 )
 from hotel_ml.preprocessing import build_supervised_preprocessor
-from hotel_ml.registry import get_artifact_path, get_model_spec, get_models_for_task
+from hotel_ml.registry import get_artifact_path, get_model, get_models
 
 
 def _build_xgb_clf_pipeline(scale_pos_weight: float) -> Pipeline:
@@ -222,7 +222,7 @@ def train_classification_models(model_ids: Iterable[str] | None = None) -> dict[
     selected = (
         list(model_ids)
         if model_ids is not None
-        else [s.model_id for s in get_models_for_task("classification")]
+        else [s.model_id for s in get_models("classification")]
     )
     ds = load_task_datasets("classification")
     y_ft = ds.y_final_train.astype(int).to_numpy()
@@ -238,7 +238,7 @@ def train_classification_models(model_ids: Iterable[str] | None = None) -> dict[
     roc_curves: dict[str, tuple[Any, Any]] = {}
 
     for mid in selected:
-        spec = get_model_spec("classification", mid)
+        spec = get_model("classification", mid)
         est = build_classification_model(mid, scale_pos_weight=spw)
         est.fit(ds.X_final_train, y_ft)
         prob = est.predict_proba(ds.X_test)[:, 1]
@@ -275,30 +275,4 @@ def train_classification_models(model_ids: Iterable[str] | None = None) -> dict[
         )
 
     write_json(metrics_path, all_metrics)
-    if "xgboost_balanced" in trained_results and "xgboost_calibrated" in trained_results:
-        write_json(
-            out_dir / "champion_metrics.json",
-            {
-                "balanced_metrics": trained_results["xgboost_balanced"]["metrics"],
-                "calibrated_metrics": trained_results["xgboost_calibrated"]["metrics"],
-                "scale_pos_weight": round(spw, 4),
-                "artifacts": {
-                    "balanced": trained_results["xgboost_balanced"]["artifact"],
-                    "calibrated": trained_results["xgboost_calibrated"]["artifact"],
-                },
-            },
-        )
     return trained_results
-
-
-def train_classification_champion() -> dict[str, Any]:
-    """Fit both balanced and calibrated XGBoost classification champions."""
-    res = train_classification_models(("xgboost_balanced", "xgboost_calibrated"))
-    return {
-        "balanced_metrics": res["xgboost_balanced"]["metrics"],
-        "calibrated_metrics": res["xgboost_calibrated"]["metrics"],
-        "artifacts": {
-            "balanced": res["xgboost_balanced"]["artifact"],
-            "calibrated": res["xgboost_calibrated"]["artifact"],
-        },
-    }

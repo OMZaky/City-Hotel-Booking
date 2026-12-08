@@ -27,7 +27,7 @@ from hotel_ml.config import (
 from hotel_ml.data import load_cleaned_h2
 from hotel_ml.evaluation import apply_seaborn_theme, evaluate_clustering, write_json
 from hotel_ml.preprocessing import build_clustering_preprocessor
-from hotel_ml.registry import get_artifact_path, get_model_spec, get_models_for_task
+from hotel_ml.registry import get_artifact_path, get_model, get_models
 from hotel_ml.tasks.clustering.emeans import EMeansClustering
 
 
@@ -125,7 +125,7 @@ def train_clustering_models(model_ids: Iterable[str] | None = None) -> dict[str,
     selected = (
         list(model_ids)
         if model_ids is not None
-        else [s.model_id for s in get_models_for_task("clustering")]
+        else [s.model_id for s in get_models("clustering")]
     )
     cfg = load_task_config("clustering")
     df = load_cleaned_h2().reset_index(drop=True)
@@ -145,7 +145,7 @@ def train_clustering_models(model_ids: Iterable[str] | None = None) -> dict[str,
     fig_dir = get_figures_dir()
 
     for mid in selected:
-        spec = get_model_spec("clustering", mid)
+        spec = get_model("clustering", mid)
         pipe = _build_clustering_pipeline(mid, num_cols, cat_cols, bin_cols, log1p_cols)
         pipe.fit(x_cluster)
         x_prep = pipe.named_steps["prep"].transform(x_cluster)
@@ -241,29 +241,4 @@ def train_clustering_models(model_ids: Iterable[str] | None = None) -> dict[str,
         plt.close(fig)
 
     write_json(metrics_path, all_metrics)
-    if "kmeans" in trained_results and "gmm" in trained_results:
-        write_json(
-            out_dir / "champion_metrics.json",
-            {
-                "kmeans": trained_results["kmeans"]["metrics"],
-                "gmm": trained_results["gmm"]["metrics"],
-                "artifacts": {
-                    "kmeans": trained_results["kmeans"]["artifact"],
-                    "gmm": trained_results["gmm"]["artifact"],
-                },
-            },
-        )
     return trained_results
-
-
-def train_clustering_champions() -> dict[str, Any]:
-    """Fit K-Means (k=6), GMM (k=3), and Agglomerative dendrogram on booking features."""
-    res = train_clustering_models(("kmeans", "gmm"))
-    return {
-        "kmeans": res["kmeans"]["metrics"],
-        "gmm": res["gmm"]["metrics"],
-        "artifacts": {
-            "kmeans": res["kmeans"]["artifact"],
-            "gmm": res["gmm"]["artifact"],
-        },
-    }

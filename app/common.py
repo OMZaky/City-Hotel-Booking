@@ -12,7 +12,6 @@ import streamlit as st
 
 from hotel_ml.config import get_figures_dir, get_tables_dir
 from hotel_ml.inference import build_booking_row, load_model
-from hotel_ml.pipeline import run_all
 from hotel_ml.registry import ModelSpec
 
 TABLES_DIR = get_tables_dir()
@@ -161,9 +160,9 @@ def short_run_label(run_id: str) -> str:
     return label.replace("_", " ")
 
 
-def format_model_option(spec: ModelSpec, champion_id: str) -> str:
-    """Format a model label for dropdowns, tagging the active champion dynamically."""
-    return f"{spec.display_name} [Champion]" if spec.model_id == champion_id else spec.display_name
+def format_model_option(spec: ModelSpec) -> str:
+    """Format a model label for selectboxes, tagging the champion."""
+    return f"{spec.display_name} [Champion]" if spec.is_champion else spec.display_name
 
 
 @st.cache_data
@@ -181,23 +180,9 @@ def load_json_cached(path_str: str) -> dict[str, Any] | None:
 
 
 @st.cache_resource
-def get_cached_model(key_or_id: str, task: str | None = None) -> Any:
+def get_cached_model(task: str, model_id: str) -> Any:
     """Load and cache a trained joblib model artifact."""
-    return load_model(key_or_id, task=task)
-
-
-def render_train_missing_button(task: str, model_id: str, display_name: str, key: str) -> None:
-    """Offer a one-click rebuild button when an optional model artifact is missing."""
-    st.warning(
-        f"Artifact for `{display_name}` is not built on disk yet.",
-        icon=":material/warning:",
-    )
-    if st.button(f"Train {display_name} now", type="primary", icon=":material/play_arrow:", key=key):
-        with st.spinner(f"Training {display_name}..."):
-            run_all((task,), models={task: [model_id]})
-        st.cache_resource.clear()
-        st.cache_data.clear()
-        st.rerun()
+    return load_model(task, model_id)
 
 
 def show_figure(filename: str, caption: str, alt: str) -> None:

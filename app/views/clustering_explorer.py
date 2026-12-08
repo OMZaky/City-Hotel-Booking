@@ -1,4 +1,4 @@
-"""Unsupervised guest segmentation and clustering explorer backed by selectable models."""
+"""Unsupervised guest segmentation and clustering explorer backed by registered models."""
 
 from __future__ import annotations
 
@@ -14,23 +14,22 @@ from common import (
     format_model_option,
     get_cached_model,
     load_csv_cached,
-    render_train_missing_button,
     short_run_label,
     show_figure,
 )
 from hotel_ml.config import get_outputs_dir
-from hotel_ml.inference import all_artifact_status, get_segment_label, predict_segment
-from hotel_ml.registry import get_model_metrics, get_model_spec, load_gui_selection
+from hotel_ml.inference import artifact_status, get_segment_label, predict_segment
+from hotel_ml.registry import get_champion, get_model, get_model_metrics, get_models
 
 st.caption(
-    "Assign any booking-time profile to unsupervised guest segments using your chosen clustering "
-    "models and inspect post-hoc ADR and cancellation spreads."
+    "Assign any booking-time profile to unsupervised guest segments using any registered clustering "
+    "model and inspect post-hoc ADR and cancellation spreads."
 )
 
-selection = load_gui_selection()
-champ_id = selection["champions"]["clustering"]
-displayed_ids = selection["displayed_models"]["clustering"]
-spec_by_id = {s["model_id"]: s for s in all_artifact_status(task="clustering")}
+specs = get_models("clustering")
+model_ids = [s.model_id for s in specs]
+champ_id = get_champion("clustering").model_id
+spec_by_id = {s["model_id"]: s for s in artifact_status("clustering")}
 out_dir = get_outputs_dir("clustering")
 
 st.subheader("Live booking segment lookup", icon=":material/hub:")
@@ -39,68 +38,60 @@ form_col, result_col = st.columns([1.35, 1.0], gap="medium")
 with form_col:
     booking_df = booking_input_form("clust")
 
-default_idx = displayed_ids.index(champ_id) if champ_id in displayed_ids else 0
+default_idx = model_ids.index(champ_id) if champ_id in model_ids else 0
 with result_col.container(border=True):
     st.markdown("**Active clustering model**")
     chosen_raw = st.selectbox(
-        "Primary clustering model",
-        displayed_ids,
+        "Clustering model",
+        model_ids,
         index=default_idx,
-        format_func=lambda mid: format_model_option(get_model_spec("clustering", mid), champ_id),
-        key="clust_primary_model",
+        format_func=lambda mid: format_model_option(get_model("clustering", mid)),
+        key="clust_selected_model",
     )
-    primary_id = chosen_raw if isinstance(chosen_raw, str) else champ_id
-    primary_spec = get_model_spec("clustering", primary_id)
-    st.caption(primary_spec.description)
+    selected_id = chosen_raw if isinstance(chosen_raw, str) else champ_id
+    selected_spec = get_model("clustering", selected_id)
+    st.caption(selected_spec.description)
 
-    other_ids = [mid for mid in displayed_ids if mid != primary_id]
-    secondary_options = ["None", *other_ids]
-    default_sec = "gmm" if "gmm" in other_ids else ("kmeans" if "kmeans" in other_ids else "None")
-    sec_raw = st.selectbox(
-        "Secondary comparison model",
-        secondary_options,
-        index=secondary_options.index(default_sec),
-        format_func=lambda mid: "None" if mid == "None" else get_model_spec("clustering", mid).display_name,
-        key="clust_secondary_model",
-    )
-    secondary_id = sec_raw if isinstance(sec_raw, str) and sec_raw != "None" else None
+    prof_df = load_csv_cached(str(out_dir / f"{selected_id}_profiles.csv"))
 
-    primary_prof = load_csv_cached(str(out_dir / f"{primary_id}_profiles.csv"))
-
-    if not spec_by_id.get(primary_id, {}).get("exists", False):
-        render_train_missing_button("clustering", primary_id, primary_spec.display_name, "train_clust_primary")
-    else:
-        res_primary = predict_segment(
-            booking_df, model_id=primary_id, model=get_cached_model(primary_id, task="clustering")
+    if not spec_by_id.get(selected_id, {}).get("exists", False):
+        st.warning(
+            f"Missing artifact for `{selected_spec.display_name}`. "
+            f"Run `python run_pipeline.py --task clustering --models {selected_id}` or open Artifacts and pipeline.",
+            icon=":material/warning:",
         )
-        cid = int(res_primary["cluster_id"])
-        metrics = get_model_metrics("clustering", primary_id)
+    else:
+        res = predict_segment(
+            booking_df, model_id=selected_id, model=get_cached_model("clustering", selected_id)
+        )
+        cid = int(res["cluster_id"])
+        metrics = get_model_metrics("clustering", selected_id)
         sil_val = metrics.get("silhouette")
         with st.container(border=True):
             st.caption(
-                f"{primary_spec.display_name}"
+                f"{selected_spec.display_name}"
                 + (f" · Silhouette {sil_val:.4f}" if sil_val is not None else "")
             )
-            st.markdown(f"**Cluster {cid}: {res_primary['segment_name']}**")
-            if primary_prof is not None and (primary_prof["cluster"] == cid).any():
-                row = primary_prof.loc[primary_prof["cluster"] == cid].iloc[0]
+            st.markdown(f"**Cluster {cid}: {res['segment_name']}**")
+            if prof_df is not None and (prof_df["cluster"] == cid).any():
+                row = prof_df.loc[prof_df["cluster"] == cid].iloc[0]
                 s1, s2, s3 = st.columns(3)
                 s1.caption(f"Hist. ADR: €{row['posthoc_mean_adr']:.2f}")
                 s2.caption(f"Cancel rate: {row['posthoc_cancel_rate']:.1%}")
                 s3.caption(f"Median lead: {row['median_lead_time']:.0f} d")
 
-        if "probabilities" in res_primary:
-            conf = float(res_primary["confidence"])
+        if "probabilities" in res:
+            conf = float(res["confidence"])
             badge_color: Literal["green", "blue"] = "green" if conf >= 0.85 else "blue"
             st.badge(f"{conf:.1%} posterior confidence", icon=":material/verified:", color=badge_color)
 
             probs_df = pd.DataFrame(
                 {
-                    "segment": [f"Cluster {i}" for i in range(len(res_primary["probabilities"]))],
+                    "segment": [f"Cluster {i}" for i in range(len(res["probabilities"]))],
                     "full_name": [
-                        get_segment_label(primary_id, i) for i in range(len(res_primary["probabilities"]))
+                        get_segment_label(selected_id, i) for i in range(len(res["probabilities"]))
                     ],
-                    "probability_pct": [round(p * 100.0, 2) for p in res_primary["probabilities"]],
+                    "probability_pct": [round(p * 100.0, 2) for p in res["probabilities"]],
                 }
             )
             st.echarts_chart(
@@ -122,30 +113,13 @@ with result_col.container(border=True):
                         }
                     ],
                 },
-                height=180,
-                alt=f"Posterior membership probabilities for {primary_spec.display_name}",
+                height=190,
+                alt=f"Posterior membership probabilities for {selected_spec.display_name}",
             )
 
-    if secondary_id is not None:
-        sec_spec = get_model_spec("clustering", secondary_id)
-        if not spec_by_id.get(secondary_id, {}).get("exists", False):
-            render_train_missing_button("clustering", secondary_id, sec_spec.display_name, "train_clust_sec")
-        else:
-            res_sec = predict_segment(
-                booking_df, model_id=secondary_id, model=get_cached_model(secondary_id, task="clustering")
-            )
-            with st.container(border=True):
-                st.caption(f"Comparison · {sec_spec.display_name}")
-                st.markdown(f"**Cluster {int(res_sec['cluster_id'])}: {res_sec['segment_name']}**")
-                if "confidence" in res_sec:
-                    conf_s = float(res_sec["confidence"])
-                    badge_s: Literal["green", "blue"] = "green" if conf_s >= 0.85 else "blue"
-                    st.badge(f"{conf_s:.1%} posterior confidence", icon=":material/verified:", color=badge_s)
-
-# Segment profile charts and table for the selected primary model
-if primary_prof is not None:
-    st.subheader(f"{primary_spec.display_name} segment profiles", icon=":material/groups:")
-    prof_chart = primary_prof.copy()
+if prof_df is not None:
+    st.subheader(f"{selected_spec.display_name} segment profiles", icon=":material/groups:")
+    prof_chart = prof_df.copy()
     prof_chart["cluster_label"] = prof_chart["cluster"].map(lambda c: f"Cluster {int(c)}")
     prof_chart["cancel_pct"] = (prof_chart["posthoc_cancel_rate"] * 100.0).round(2)
 
@@ -168,7 +142,7 @@ if primary_prof is not None:
                 ],
             },
             height=260,
-            alt=f"Mean post-hoc ADR by cluster for {primary_spec.display_name}",
+            alt=f"Mean post-hoc ADR by cluster for {selected_spec.display_name}",
         )
     with ch2.container(border=True):
         st.markdown("**Post-hoc cancellation rate by cluster**")
@@ -188,14 +162,14 @@ if primary_prof is not None:
                 ],
             },
             height=260,
-            alt=f"Post-hoc cancellation rate by cluster for {primary_spec.display_name}",
+            alt=f"Post-hoc cancellation rate by cluster for {selected_spec.display_name}",
         )
 
-    prof_disp = primary_prof.copy()
+    prof_disp = prof_df.copy()
     prof_disp.insert(
         1,
         "segment_name",
-        prof_disp["cluster"].map(lambda c: get_segment_label(primary_id, int(c))),
+        prof_disp["cluster"].map(lambda c: get_segment_label(selected_id, int(c))),
     )
     col_cfg: dict[str, object] = {
         "cluster": st.column_config.NumberColumn("Cluster", format="%d", pinned=True),
@@ -219,7 +193,7 @@ if primary_prof is not None:
         st.dataframe(
             prof_disp,
             hide_index=True,
-            alt=f"Behavioral and post-hoc profile summary for {primary_spec.display_name}",
+            alt=f"Behavioral and post-hoc profile summary for {selected_spec.display_name}",
             column_config=col_cfg,
         )
 

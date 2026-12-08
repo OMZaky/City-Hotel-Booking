@@ -1,4 +1,4 @@
-"""Model comparison and dimensionality reduction synthesis page with dynamic family filters."""
+"""Model comparison and dimensionality reduction synthesis page."""
 
 from __future__ import annotations
 
@@ -12,14 +12,12 @@ from common import (
     short_run_label,
     show_figure,
 )
-from hotel_ml.registry import get_model_spec, load_gui_selection
+from hotel_ml.registry import get_champion, get_models
 
 st.caption(
     "Filter and compare chronological model runs across regression, classification, "
     "unsupervised clustering, and PCA versus LDA dimensionality reduction."
 )
-
-selection = load_gui_selection()
 
 view = st.segmented_control(
     "Evaluation view",
@@ -32,10 +30,8 @@ active_view = view if isinstance(view, str) else "Regression (ADR)"
 
 
 def _default_families(task: str, available: list[str]) -> list[str]:
-    disp_fams = [
-        get_model_spec(task, mid).model_family for mid in selection["displayed_models"][task]
-    ]
-    matched = [f for f in available if f in disp_fams]
+    reg_fams = {s.model_family for s in get_models(task)}
+    matched = [f for f in available if f in reg_fams]
     return matched if matched else available
 
 
@@ -60,10 +56,10 @@ if active_view == "Regression (ADR)":
             "test_r2", ascending=True
         ).copy()
 
-        champ_spec = get_model_spec("regression", selection["champions"]["regression"])
+        champ_spec = get_champion("regression")
         done_reg["run_label"] = done_reg["run_id"].map(short_run_label)
         done_reg["decision_label"] = done_reg.apply(
-            lambda r: "Selected champion"
+            lambda r: "Champion"
             if r["run_id"] == champ_spec.log_run_id
             else clean_decision_label(r["decision"]),
             axis=1,
@@ -71,7 +67,7 @@ if active_view == "Regression (ADR)":
 
         with st.container(border=True):
             st.markdown("**Test R2 across selected regression runs**")
-            st.caption(f"Current GUI champion: {champ_spec.display_name}.")
+            st.caption(f"Active champion: {champ_spec.display_name}.")
             chart_df = done_reg[["run_label", "test_r2", "test_rmse", "test_mae"]].copy()
             st.echarts_chart(
                 {
@@ -153,10 +149,10 @@ elif active_view == "Classification (IsCanceled)":
             mask = mask & (clf_df["decision"] != "diagnostic")
 
         done_clf = clf_df[mask].sort_values("test_roc_auc", ascending=True).copy()
-        champ_spec = get_model_spec("classification", selection["champions"]["classification"])
+        champ_spec = get_champion("classification")
         done_clf["run_label"] = done_clf["run_id"].map(short_run_label)
         done_clf["decision_label"] = done_clf.apply(
-            lambda r: "Selected champion"
+            lambda r: "Champion"
             if r["run_id"] == champ_spec.log_run_id
             else clean_decision_label(r["decision"]),
             axis=1,
@@ -164,7 +160,7 @@ elif active_view == "Classification (IsCanceled)":
 
         with st.container(border=True):
             st.markdown("**Test ROC-AUC across selected classification runs**")
-            st.caption(f"Current GUI champion: {champ_spec.display_name}.")
+            st.caption(f"Active champion: {champ_spec.display_name}.")
             chart_df = done_clf[
                 ["run_label", "test_roc_auc", "test_pr_auc", "test_f1", "test_balanced_accuracy"]
             ].copy()
@@ -243,10 +239,10 @@ elif active_view == "Clustering (Segments)":
         clust_runs = log_df[log_df["model_family"].isin(chosen_fams)].sort_values(
             "silhouette", ascending=True
         ).copy()
-        champ_spec = get_model_spec("clustering", selection["champions"]["clustering"])
+        champ_spec = get_champion("clustering")
         clust_runs["run_label"] = clust_runs["run_id"].map(short_run_label)
         clust_runs["decision_label"] = clust_runs.apply(
-            lambda r: "Selected champion"
+            lambda r: "Champion"
             if r["run_id"] == champ_spec.log_run_id
             else clean_decision_label(r["decision"]),
             axis=1,
@@ -254,7 +250,7 @@ elif active_view == "Clustering (Segments)":
 
         with st.container(border=True):
             st.markdown("**Silhouette score across selected clustering runs**")
-            st.caption(f"Current GUI champion: {champ_spec.display_name}.")
+            st.caption(f"Active champion: {champ_spec.display_name}.")
             chart_df = clust_runs[
                 ["run_label", "silhouette", "davies_bouldin", "n_clusters", "min_cluster_share"]
             ].copy()

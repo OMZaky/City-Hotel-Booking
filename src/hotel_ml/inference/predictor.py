@@ -1,4 +1,4 @@
-"""Load saved models via the model registry and run single-booking inference."""
+"""Load saved models via the registry and run single-booking inference."""
 
 from __future__ import annotations
 
@@ -13,23 +13,10 @@ from hotel_ml.config import get_outputs_dir
 from hotel_ml.registry import (
     MODEL_REGISTRY,
     get_artifact_path,
-    get_model_spec,
-    get_models_for_task,
-    load_gui_selection,
-    resolve_legacy_key,
+    get_champion,
+    get_model,
+    get_models,
 )
-
-ARTIFACT_PATHS: dict[str, Path] = {
-    "regression": get_artifact_path(get_model_spec("regression", "hybrid_ridge_xgb")),
-    "classification_balanced": get_artifact_path(
-        get_model_spec("classification", "xgboost_balanced")
-    ),
-    "classification_calibrated": get_artifact_path(
-        get_model_spec("classification", "xgboost_calibrated")
-    ),
-    "clustering_kmeans": get_artifact_path(get_model_spec("clustering", "kmeans")),
-    "clustering_gmm": get_artifact_path(get_model_spec("clustering", "gmm")),
-}
 
 CLUSTERING_COLUMNS: list[str] = [
     "LeadTime",
@@ -78,47 +65,28 @@ def _file_status(path: Path) -> dict[str, Any]:
     }
 
 
-def all_artifact_status(task: str | None = None) -> list[dict[str, Any]]:
-    """Return full status records for all registered models (optionally filtered by task)."""
-    selection = load_gui_selection()
+def artifact_status(task: str | None = None) -> list[dict[str, Any]]:
+    """Return disk readiness records for all registered models (optionally by task)."""
     tasks = [task] if task is not None else list(MODEL_REGISTRY.keys())
     rows: list[dict[str, Any]] = []
     for t in tasks:
-        champ_id = selection["champions"][t]
-        displayed_ids = set(selection["displayed_models"][t])
-        for spec in get_models_for_task(t):
-            info = _file_status(get_artifact_path(spec))
+        for spec in get_models(t):
             rows.append(
                 {
                     "task": t,
                     "model_id": spec.model_id,
                     "display_name": spec.display_name,
                     "model_family": spec.model_family,
-                    "is_champion": spec.model_id == champ_id,
-                    "is_displayed": spec.model_id in displayed_ids,
-                    **info,
+                    "is_champion": spec.is_champion,
+                    **_file_status(get_artifact_path(spec)),
                 }
             )
     return rows
 
 
-def artifact_status(task: str | None = None, *, include_all: bool = False) -> dict[str, dict[str, Any]]:
-    """Return existence, size, and update time for legacy keys or all registry models."""
-    if include_all or task is not None:
-        return {
-            f"{row['task']}:{row['model_id']}": row for row in all_artifact_status(task=task)
-        }
-    return {key: _file_status(path) for key, path in ARTIFACT_PATHS.items()}
-
-
-def load_model(key_or_id: str, *, task: str | None = None) -> Any:
-    """Load a saved joblib artifact by (task, model_id) or legacy artifact key."""
-    if task is not None:
-        spec = get_model_spec(task, key_or_id)
-    else:
-        resolved_task, model_id = resolve_legacy_key(key_or_id)
-        spec = get_model_spec(resolved_task, model_id)
-
+def load_model(task: str, model_id: str | None = None) -> Any:
+    """Load a saved .joblib artifact for a task (defaults to its champion)."""
+    spec = get_model(task, model_id) if model_id is not None else get_champion(task)
     path = get_artifact_path(spec)
     if not path.exists():
         raise FileNotFoundError(
@@ -133,9 +101,9 @@ def predict_adr(
     model_id: str | None = None,
     model: Any = None,
 ) -> float:
-    """Predict Average Daily Rate (EUR) using the requested or configured champion model."""
-    chosen_id = model_id or load_gui_selection()["champions"]["regression"]
-    est = model if model is not None else load_model(chosen_id, task="regression")
+    """Predict Average Daily Rate (EUR) using the requested or champion regression model."""
+    chosen_id = model_id or get_champion("regression").model_id
+    est = model if model is not None else load_model("regression", chosen_id)
     pred = float(est.predict(booking_df)[0])
     return max(0.0, pred)
 
@@ -145,18 +113,11 @@ def predict_cancellation(
     *,
     threshold: float = 0.50,
     model_id: str | None = None,
-    calibrated: bool | None = None,
     model: Any = None,
 ) -> dict[str, Any]:
     """Predict cancellation label, probability, and risk band for one booking."""
-    if model_id is not None:
-        chosen_id = model_id
-    elif calibrated is not None:
-        chosen_id = "xgboost_calibrated" if calibrated else "xgboost_balanced"
-    else:
-        chosen_id = load_gui_selection()["champions"]["classification"]
-
-    est = model if model is not None else load_model(chosen_id, task="classification")
+    chosen_id = model_id or get_champion("classification").model_id
+    est = model if model is not None else load_model("classification", chosen_id)
     prob = float(est.predict_proba(booking_df)[:, 1][0])
     pred = int(prob >= threshold)
     if prob >= 0.65:
@@ -172,7 +133,6 @@ def predict_cancellation(
         "label": "Canceled" if pred == 1 else "Not Canceled",
         "threshold": float(threshold),
         "risk_band": risk,
-        "mode": "calibrated" if chosen_id == "xgboost_calibrated" else chosen_id,
     }
 
 
@@ -208,12 +168,11 @@ def predict_segment(
     booking_df: pd.DataFrame,
     *,
     model_id: str | None = None,
-    method: str | None = None,
     model: Any = None,
 ) -> dict[str, Any]:
     """Assign a booking to its clustering segment using any registered clustering model."""
-    chosen_id = model_id or method or load_gui_selection()["champions"]["clustering"]
-    est = model if model is not None else load_model(chosen_id, task="clustering")
+    chosen_id = model_id or get_champion("clustering").model_id
+    est = model if model is not None else load_model("clustering", chosen_id)
     x_seg = _to_clustering_frame(booking_df)
 
     if hasattr(est, "named_steps") and "pca" in est.named_steps and "model" in est.named_steps:
@@ -235,7 +194,6 @@ def predict_segment(
 
     result: dict[str, Any] = {
         "model_id": chosen_id,
-        "method": chosen_id,
         "cluster_id": cluster_id,
         "segment_name": get_segment_label(chosen_id, cluster_id),
     }

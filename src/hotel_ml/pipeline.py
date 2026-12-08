@@ -7,40 +7,27 @@ from typing import Any
 
 from hotel_ml.config import resolve_path
 from hotel_ml.data import regenerate_processed_datasets
-from hotel_ml.registry import get_models_for_task, load_gui_selection
-from hotel_ml.tasks.classification import (
-    train_classification_champion,
-    train_classification_models,
-)
-from hotel_ml.tasks.clustering import (
-    train_clustering_champions,
-    train_clustering_models,
-)
-from hotel_ml.tasks.regression import train_regression_champion, train_regression_models
+from hotel_ml.registry import get_champion, get_models
+from hotel_ml.tasks.classification import train_classification_models
+from hotel_ml.tasks.clustering import train_clustering_models
+from hotel_ml.tasks.regression import train_regression_models
 
 
 def _resolve_task_models(task: str, models: str | Iterable[str] | Mapping[str, Iterable[str]]) -> list[str]:
-    valid_ids = [s.model_id for s in get_models_for_task(task)]
+    valid_ids = [s.model_id for s in get_models(task)]
     if isinstance(models, Mapping):
         chosen = list(models.get(task, []))
     elif isinstance(models, str):
         if models == "all":
             chosen = valid_ids
         elif models == "champions":
-            sel = load_gui_selection()
-            champ = sel["champions"][task]
-            if task == "classification" and champ == "xgboost_balanced":
-                chosen = ["xgboost_balanced", "xgboost_calibrated"]
-            elif task == "clustering" and champ in ("kmeans", "gmm"):
-                chosen = ["kmeans", "gmm"]
-            else:
-                chosen = [champ]
+            chosen = [get_champion(task).model_id]
         else:
             chosen = [m.strip() for m in models.split(",") if m.strip() in valid_ids]
     else:
         chosen = [m for m in models if m in valid_ids]
 
-    return chosen or [load_gui_selection()["champions"][task]]
+    return chosen or [get_champion(task).model_id]
 
 
 def run_all(
@@ -57,23 +44,19 @@ def run_all(
     results: dict[str, Any] = {}
     task_set = list(tasks)
     if "regression" in task_set:
-        ids = _resolve_task_models("regression", models)
-        results["regression"] = train_regression_models(ids)
+        results["regression"] = train_regression_models(_resolve_task_models("regression", models))
     if "classification" in task_set:
-        ids = _resolve_task_models("classification", models)
-        results["classification"] = train_classification_models(ids)
+        results["classification"] = train_classification_models(
+            _resolve_task_models("classification", models)
+        )
     if "clustering" in task_set:
-        ids = _resolve_task_models("clustering", models)
-        results["clustering"] = train_clustering_models(ids)
+        results["clustering"] = train_clustering_models(_resolve_task_models("clustering", models))
     return results
 
 
 __all__ = [
     "run_all",
-    "train_classification_champion",
     "train_classification_models",
-    "train_clustering_champions",
     "train_clustering_models",
-    "train_regression_champion",
     "train_regression_models",
 ]

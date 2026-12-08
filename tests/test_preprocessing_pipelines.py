@@ -403,9 +403,9 @@ def test_emeans_clustering_fit_predict_and_joblib_roundtrip(tmp_path: Path) -> N
 def test_modular_task_packages_and_dimensionality_helpers() -> None:
     from hotel_ml.pipeline import (
         run_all,
-        train_classification_champion,
-        train_clustering_champions,
-        train_regression_champion,
+        train_classification_models,
+        train_clustering_models,
+        train_regression_models,
     )
     from hotel_ml.tasks import (
         EMeansClustering,
@@ -414,9 +414,9 @@ def test_modular_task_packages_and_dimensionality_helpers() -> None:
     )
 
     assert callable(run_all)
-    assert callable(train_regression_champion)
-    assert callable(train_classification_champion)
-    assert callable(train_clustering_champions)
+    assert callable(train_regression_models)
+    assert callable(train_classification_models)
+    assert callable(train_clustering_models)
     assert EMeansClustering is not None
 
     ds = load_task_datasets("classification")

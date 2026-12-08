@@ -1,4 +1,4 @@
-"""Live ADR regression predictor page backed by selectable registry models."""
+"""Live ADR regression predictor page backed by registered models."""
 
 from __future__ import annotations
 
@@ -11,21 +11,20 @@ from common import (
     format_model_option,
     get_cached_model,
     load_csv_cached,
-    render_train_missing_button,
     show_figure,
 )
-from hotel_ml.inference import all_artifact_status, predict_adr
-from hotel_ml.registry import get_model_metrics, get_model_spec, load_gui_selection
+from hotel_ml.inference import artifact_status, predict_adr
+from hotel_ml.registry import get_champion, get_model, get_model_metrics, get_models
 
 st.caption(
-    "Predict nightly average daily rate (ADR) using any enabled regression model "
+    "Predict nightly average daily rate (ADR) using any registered regression model "
     "and inspect its live decomposition or benchmark comparison."
 )
 
-selection = load_gui_selection()
-champ_id = selection["champions"]["regression"]
-displayed_ids = selection["displayed_models"]["regression"]
-spec_by_id = {s["model_id"]: s for s in all_artifact_status(task="regression")}
+specs = get_models("regression")
+model_ids = [s.model_id for s in specs]
+champ_id = get_champion("regression").model_id
+spec_by_id = {s["model_id"]: s for s in artifact_status("regression")}
 
 form_col, result_col = st.columns([1.35, 1.0], gap="medium")
 
@@ -34,23 +33,26 @@ with form_col:
 
 with result_col.container(border=True):
     st.markdown("**Model selection and rate forecast**")
-    default_idx = displayed_ids.index(champ_id) if champ_id in displayed_ids else 0
+    default_idx = model_ids.index(champ_id) if champ_id in model_ids else 0
     chosen_raw = st.selectbox(
         "Regression model",
-        displayed_ids,
+        model_ids,
         index=default_idx,
-        format_func=lambda mid: format_model_option(get_model_spec("regression", mid), champ_id),
+        format_func=lambda mid: format_model_option(get_model("regression", mid)),
         key="adr_selected_model",
     )
     selected_id = chosen_raw if isinstance(chosen_raw, str) else champ_id
-    selected_spec = get_model_spec("regression", selected_id)
+    selected_spec = get_model("regression", selected_id)
     st.caption(selected_spec.description)
 
-    art_info = spec_by_id.get(selected_id, {})
-    if not art_info.get("exists", False):
-        render_train_missing_button("regression", selected_id, selected_spec.display_name, "train_adr_missing")
+    if not spec_by_id.get(selected_id, {}).get("exists", False):
+        st.warning(
+            f"Missing artifact for `{selected_spec.display_name}`. "
+            f"Run `python run_pipeline.py --task regression --models {selected_id}` or open Artifacts and pipeline.",
+            icon=":material/warning:",
+        )
     else:
-        model = get_cached_model(selected_id, task="regression")
+        model = get_cached_model("regression", selected_id)
         pred_adr = predict_adr(booking_df, model_id=selected_id, model=model)
         total_nights = int(booking_df["StaysInWeekendNights"].iloc[0]) + int(
             booking_df["StaysInWeekNights"].iloc[0]
