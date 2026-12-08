@@ -1,0 +1,90 @@
+"""Overview and exploratory data analysis page."""
+
+from __future__ import annotations
+
+import streamlit as st
+
+from app_pages._common import TABLES_DIR, load_csv_cached, show_figure
+from hotel_ml.data import APPROVED_INPUT_COLUMNS
+
+st.caption(
+    "Chronological, leakage-free ML pipeline for City Hotel (H2) ADR regression, "
+    "cancellation classification, and unsupervised guest segmentation."
+)
+
+with st.grid(4):
+    st.metric(
+        "Raw H2 bookings",
+        "79,330",
+        delta="Full hotel subset",
+        delta_color="off",
+        border=True,
+        height="stretch",
+    )
+    st.metric(
+        "Cleaned bookings",
+        "78,676",
+        delta="-654 zero-night rows",
+        delta_color="off",
+        border=True,
+        height="stretch",
+    )
+    st.metric(
+        "Booking-time inputs",
+        f"{len(APPROVED_INPUT_COLUMNS)}",
+        delta="Leakage-checked schema",
+        delta_color="off",
+        border=True,
+        height="stretch",
+    )
+    st.metric(
+        "Chronological test rows",
+        "13,321",
+        delta="2017 booking holdout",
+        delta_color="off",
+        border=True,
+        height="stretch",
+    )
+
+splits_df = load_csv_cached(str(TABLES_DIR / "data_quality_split_diagnostics.csv"))
+if splits_df is not None:
+    with st.container(border=True):
+        st.subheader("Chronological splits and feature drift", icon=":material/date_range:")
+        st.caption("Strict ReservationStatusDate boundaries prevent any overlap between training and test periods.")
+        st.dataframe(
+            splits_df,
+            hide_index=True,
+            alt="Row counts, booking dates, arrival windows, cancellation rates, and ADR stats across chronological splits",
+            column_config={
+                "rows": st.column_config.NumberColumn("Rows", format="%,d"),
+                "lead_time_median": st.column_config.NumberColumn("Median lead time", format="%.0f d"),
+                "lead_time_max": st.column_config.NumberColumn("Max lead time", format="%d d"),
+                "cancel_rate": st.column_config.NumberColumn("Cancel rate", format="percent"),
+                "adr_mean": st.column_config.NumberColumn("Mean ADR", format="%.2f EUR"),
+                "adr_median": st.column_config.NumberColumn("Median ADR", format="%.2f EUR"),
+                "adr_max": st.column_config.NumberColumn("Max ADR", format="%.2f EUR"),
+            },
+        )
+
+col_a, col_b = st.columns(2)
+with col_a:
+    with st.container(border=True, height="stretch"):
+        show_figure(
+            "eda_train_overview.png",
+            "Training-only ADR and cancellation distributions across segments",
+            alt="ADR distribution and cancellation rates segmented by customer and market attributes in the training split",
+        )
+with col_b:
+    with st.container(border=True, height="stretch"):
+        show_figure(
+            "eda_train_correlations.png",
+            "Training-only numeric feature correlations",
+            alt="Correlation heatmap of numeric booking features showing lead time and stay counts against ADR and cancellations",
+        )
+
+with st.container(border=True):
+    show_figure(
+        "split_censoring_and_drift.png",
+        "Booking-date split censoring and seasonal arrival drift",
+        alt="Booking volume and ADR inflation progression from 2015 through 2017 across train, validation, and test splits",
+    )

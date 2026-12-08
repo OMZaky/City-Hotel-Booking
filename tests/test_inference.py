@@ -1,4 +1,4 @@
-"""Tests for booking schema, saved-artifact inference, and Streamlit app navigation."""
+"""Tests for booking schema, saved-artifact inference, and Streamlit multipage app."""
 
 from __future__ import annotations
 
@@ -17,6 +17,17 @@ from hotel_ml.inference import (
     predict_cancellation,
     predict_segment,
 )
+
+APP_PAGES = [
+    "app_pages/overview.py",
+    "app_pages/model_comparison.py",
+    "app_pages/tuning_inspector.py",
+    "app_pages/adr_predictor.py",
+    "app_pages/cancellation_predictor.py",
+    "app_pages/clustering_explorer.py",
+    "app_pages/artifacts_pipeline.py",
+    "app_pages/leakage_audit.py",
+]
 
 
 def _sample_booking():
@@ -78,14 +89,29 @@ def test_saved_artifacts_predict_end_to_end() -> None:
 
 def test_streamlit_app_renders_all_pages_without_errors() -> None:
     app_path = Path(__file__).resolve().parents[1] / "app.py"
-    at = AppTest.from_file(app_path, default_timeout=20.0)
-    at.run()
+    at = AppTest.from_file(app_path, default_timeout=25.0).run()
     assert not at.exception
 
-    radio = at.sidebar.radio[0]
-    page_names = list(radio.options)
-    assert len(page_names) == 8
+    for page_file in APP_PAGES:
+        at.switch_page(page_file).run()
+        assert not at.exception, f"Page '{page_file}' raised exception: {at.exception}"
 
-    for page in page_names:
-        radio.set_value(page).run()
-        assert not at.exception, f"Page '{page}' raised exception: {at.exception}"
+
+def test_streamlit_predictor_interactions() -> None:
+    app_path = Path(__file__).resolve().parents[1] / "app.py"
+    at = AppTest.from_file(app_path, default_timeout=25.0).run()
+
+    # ADR predictor: switching preset updates form values and renders prediction metrics
+    at.switch_page("app_pages/adr_predictor.py").run()
+    assert not at.exception
+    at.segmented_control(key="adr_preset").set_value("3-adult group").run()
+    assert not at.exception
+    assert at.session_state["adr_adults"] == 3
+    assert len(at.metric) == 3
+
+    # Cancellation predictor: switching variant updates metrics without error
+    at.switch_page("app_pages/cancellation_predictor.py").run()
+    assert not at.exception
+    at.segmented_control(key="clf_model_variant").set_value("Calibrated (spw=1.0)").run()
+    assert not at.exception
+    assert any("ECE 0.0310" in m.delta for m in at.metric)
