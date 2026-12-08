@@ -12,7 +12,6 @@ import torch
 from sklearn.base import BaseEstimator, ClassifierMixin, TransformerMixin
 from sklearn.compose import ColumnTransformer
 from sklearn.impute import SimpleImputer
-from sklearn.model_selection import StratifiedKFold
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder, TargetEncoder
 from torch import nn
@@ -339,7 +338,7 @@ def build_mlp_preprocessor(
                         (
                             "te",
                             TargetEncoder(
-                                cv=StratifiedKFold(n_splits=5, shuffle=True, random_state=42),
+                                cv=5,
                                 smooth="auto",
                                 target_type="binary",
                             ),
