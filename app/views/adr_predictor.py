@@ -32,8 +32,8 @@ with result_col:
         lin_part, res_part = model.predict_components(booking_df)
         lin_val = float(lin_part[0])
         res_val = float(res_part[0])
-        total_nights = int(
-            booking_df.loc[0, "StaysInWeekendNights"] + booking_df.loc[0, "StaysInWeekNights"]
+        total_nights = int(booking_df["StaysInWeekendNights"].iloc[0]) + int(
+            booking_df["StaysInWeekNights"].iloc[0]
         )
         est_stay_total = pred_adr * total_nights
 

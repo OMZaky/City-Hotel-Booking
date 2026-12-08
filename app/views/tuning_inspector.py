@@ -63,7 +63,10 @@ task_choice = st.segmented_control(
     key="tuning_task_choice",
 )
 
-log_file, audit_file = FILE_MAP[task_choice]
+task_key = (
+    task_choice if isinstance(task_choice, str) and task_choice in FILE_MAP else "Regression (ADR)"
+)
+log_file, audit_file = FILE_MAP[task_key]
 log_df = load_csv_cached(str(TABLES_DIR / log_file))
 audit_df = load_csv_cached(str(TABLES_DIR / audit_file))
 
@@ -71,19 +74,19 @@ if log_df is not None:
     include_extra = st.toggle(
         "Include validation probes, DR checks, and colleague references",
         value=False,
-        key=f"tuning_all_{task_choice}",
+        key=f"tuning_all_{task_key}",
     )
 
-    if include_extra or task_choice == "Clustering (Segments)":
+    if include_extra or task_key == "Clustering (Segments)":
         base_df = log_df.copy()
-    elif task_choice == "Regression (ADR)":
+    elif task_key == "Regression (ADR)":
         base_df = log_df[log_df["status"].isin(["completed_local", "completed_colab"])].copy()
     else:
         base_df = log_df[
             log_df["test_roc_auc"].notna() & (log_df["decision"] != "diagnostic")
         ].copy()
 
-    families = ["All"] + sorted(base_df["model_family"].dropna().unique().tolist())
+    families = ["All", *sorted(base_df["model_family"].dropna().unique().tolist())]
     with st.container(horizontal=True, vertical_alignment="center"):
         st.subheader("Logged experiments", icon=":material/science:")
         st.space("stretch")
@@ -91,7 +94,7 @@ if log_df is not None:
             "Filter by model family",
             families,
             width=260,
-            key=f"tuning_family_{task_choice}",
+            key=f"tuning_family_{task_key}",
         )
 
     view = base_df if selected_family == "All" else base_df[base_df["model_family"] == selected_family].copy()
@@ -100,7 +103,7 @@ if log_df is not None:
 
     with st.container(border=True):
         st.caption(f"Showing {len(view)} runs from `{log_file}`.")
-        if task_choice == "Regression (ADR)":
+        if task_key == "Regression (ADR)":
             disp = view[
                 [
                     "model_family",
@@ -141,7 +144,7 @@ if log_df is not None:
                     "change_summary": st.column_config.TextColumn("Configuration summary", width="large"),
                 },
             )
-        elif task_choice == "Classification (IsCanceled)":
+        elif task_key == "Classification (IsCanceled)":
             disp = view[
                 [
                     "model_family",
@@ -225,7 +228,7 @@ if audit_df is not None:
     with st.container(border=True):
         st.subheader("Final winner audit", icon=":material/verified:")
         st.caption(f"Post-selection chronological audit from `{audit_file}`.")
-        if task_choice == "Regression (ADR)":
+        if task_key == "Regression (ADR)":
             st.dataframe(
                 audit_df,
                 hide_index=True,
@@ -243,7 +246,7 @@ if audit_df is not None:
                     "train_seconds": st.column_config.NumberColumn("Train time", format="%.2f s"),
                 },
             )
-        elif task_choice == "Classification (IsCanceled)":
+        elif task_key == "Classification (IsCanceled)" and len(audit_df) >= 2:
             bal_row = audit_df.iloc[0]
             cal_row = audit_df.iloc[1]
             tidy = pd.DataFrame(

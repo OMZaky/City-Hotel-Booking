@@ -223,41 +223,41 @@ def booking_input_form(key_prefix: str) -> pd.DataFrame:
 
         col1, col2 = st.columns(2)
         with col1:
-            lead_time = st.number_input(
+            lead_time_raw = st.number_input(
                 "Lead time (days)",
                 min_value=0,
                 max_value=800,
                 key=f"{key_prefix}_lead_time",
             )
-            arrival_date = st.date_input(
+            arrival_date_raw = st.date_input(
                 "Arrival date",
                 key=f"{key_prefix}_arrival_date",
             )
-            weekend_nights = st.number_input(
+            weekend_nights_raw = st.number_input(
                 "Weekend nights",
                 min_value=0,
                 max_value=30,
                 key=f"{key_prefix}_weekend_nights",
             )
-            week_nights = st.number_input(
+            week_nights_raw = st.number_input(
                 "Week nights",
                 min_value=0,
                 max_value=60,
                 key=f"{key_prefix}_week_nights",
             )
-            adults = st.number_input(
+            adults_raw = st.number_input(
                 "Adults",
                 min_value=1,
                 max_value=10,
                 key=f"{key_prefix}_adults",
             )
-            children = st.number_input(
+            children_raw = st.number_input(
                 "Children",
                 min_value=0,
                 max_value=10,
                 key=f"{key_prefix}_children",
             )
-            babies = st.number_input(
+            babies_raw = st.number_input(
                 "Babies",
                 min_value=0,
                 max_value=10,
@@ -265,31 +265,31 @@ def booking_input_form(key_prefix: str) -> pd.DataFrame:
             )
 
         with col2:
-            meal = st.selectbox(
+            meal_raw = st.selectbox(
                 "Meal plan",
                 MEAL_OPTIONS,
                 key=f"{key_prefix}_meal",
             )
-            market_segment = st.selectbox(
+            segment_raw = st.selectbox(
                 "Market segment",
                 SEGMENT_OPTIONS,
                 key=f"{key_prefix}_market_segment",
             )
-            distribution_channel = st.selectbox(
+            channel_raw = st.selectbox(
                 "Distribution channel",
                 CHANNEL_OPTIONS,
                 key=f"{key_prefix}_distribution_channel",
             )
-            room_type = st.selectbox(
+            room_raw = st.selectbox(
                 "Reserved room type",
                 ROOM_OPTIONS,
                 key=f"{key_prefix}_room_type",
             )
-            agent = st.text_input(
+            agent_raw = st.text_input(
                 "Agent ID (or 'no agent')",
                 key=f"{key_prefix}_agent",
             )
-            customer_type = st.selectbox(
+            customer_raw = st.selectbox(
                 "Customer type",
                 CUSTOMER_OPTIONS,
                 key=f"{key_prefix}_customer_type",
@@ -300,7 +300,31 @@ def booking_input_form(key_prefix: str) -> pd.DataFrame:
                 key=f"{key_prefix}_has_company",
             )
 
-        total_nights = int(weekend_nights) + int(week_nights)
+        fallback = PRESETS[default_preset]
+        lead_time = int(lead_time_raw) if lead_time_raw is not None else int(fallback["lead_time"])
+        if isinstance(arrival_date_raw, dt.datetime):
+            arrival_date = arrival_date_raw.date()
+        elif isinstance(arrival_date_raw, dt.date):
+            arrival_date = arrival_date_raw
+        else:
+            arrival_date = fallback["arrival_date"]
+        weekend_nights = (
+            int(weekend_nights_raw) if weekend_nights_raw is not None else int(fallback["weekend_nights"])
+        )
+        week_nights = int(week_nights_raw) if week_nights_raw is not None else int(fallback["week_nights"])
+        adults = int(adults_raw) if adults_raw is not None else int(fallback["adults"])
+        children = float(children_raw) if children_raw is not None else float(fallback["children"])
+        babies = int(babies_raw) if babies_raw is not None else int(fallback["babies"])
+        meal = str(meal_raw) if meal_raw is not None else str(fallback["meal"])
+        market_segment = str(segment_raw) if segment_raw is not None else str(fallback["market_segment"])
+        distribution_channel = (
+            str(channel_raw) if channel_raw is not None else str(fallback["distribution_channel"])
+        )
+        room_type = str(room_raw) if room_raw is not None else str(fallback["room_type"])
+        agent = agent_raw if agent_raw is not None else str(fallback["agent"])
+        customer_type = str(customer_raw) if customer_raw is not None else str(fallback["customer_type"])
+
+        total_nights = weekend_nights + week_nights
         if total_nights < 1:
             st.warning(
                 "Total reserved nights must be at least 1; adjusted week nights to 1.",
@@ -309,13 +333,13 @@ def booking_input_form(key_prefix: str) -> pd.DataFrame:
             week_nights = 1
 
     return build_booking_row(
-        lead_time=int(lead_time),
+        lead_time=lead_time,
         arrival_date=arrival_date,
-        stays_in_weekend_nights=int(weekend_nights),
-        stays_in_week_nights=int(week_nights),
-        adults=int(adults),
-        children=float(children),
-        babies=int(babies),
+        stays_in_weekend_nights=weekend_nights,
+        stays_in_week_nights=week_nights,
+        adults=adults,
+        children=children,
+        babies=babies,
         meal=meal,
         market_segment=market_segment,
         distribution_channel=distribution_channel,

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Literal
+
 import pandas as pd
 import streamlit as st
 
@@ -68,7 +70,7 @@ with result_col:
                 st.caption("GMM macro segment (k=3 · tied covariance)")
                 st.markdown(f"**Cluster {gmm_id}: {gmm_res['segment_name']}**")
                 conf = float(gmm_res["confidence"])
-                badge_color = "green" if conf >= 0.85 else "blue"
+                badge_color: Literal["green", "blue"] = "green" if conf >= 0.85 else "blue"
                 st.badge(f"{conf:.1%} posterior confidence", icon=":material/verified:", color=badge_color)
 
             gmm_probs_df = pd.DataFrame(

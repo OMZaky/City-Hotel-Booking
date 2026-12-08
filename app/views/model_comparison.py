@@ -26,7 +26,9 @@ view = st.segmented_control(
     key="comparison_view",
 )
 
-if view == "Regression (ADR)":
+active_view = view if isinstance(view, str) else "Regression (ADR)"
+
+if active_view == "Regression (ADR)":
     reg_df = load_csv_cached(str(TABLES_DIR / "regression_iteration_log.csv"))
     if reg_df is None:
         st.info("Regression iteration log not found.", icon=":material/info:")
@@ -101,7 +103,7 @@ if view == "Regression (ADR)":
                 },
             )
 
-elif view == "Classification (IsCanceled)":
+elif active_view == "Classification (IsCanceled)":
     clf_df = load_csv_cached(str(TABLES_DIR / "classification_iteration_log.csv"))
     if clf_df is None:
         st.info("Classification iteration log not found.", icon=":material/info:")
@@ -182,7 +184,7 @@ elif view == "Classification (IsCanceled)":
                 },
             )
 
-elif view == "Clustering (Segments)":
+elif active_view == "Clustering (Segments)":
     log_df = load_csv_cached(str(TABLES_DIR / "clustering_iteration_log.csv"))
     audit_df = load_csv_cached(str(TABLES_DIR / "clustering_winner_audit.csv"))
 

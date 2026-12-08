@@ -99,7 +99,7 @@ with st.container(border=True):
         "Each run trains strictly on chronological splits, saves .joblib pipelines, "
         "and clears app caches."
     )
-    selected_tasks = None
+    selected_tasks: tuple[str, ...] | None = None
     with st.container(horizontal=True):
         if st.button("Run regression", icon=":material/payments:", key="run_reg_btn"):
             selected_tasks = ("regression",)

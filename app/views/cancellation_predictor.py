@@ -36,7 +36,8 @@ with result_col.container(border=True):
         key="clf_threshold",
     )
 
-    calibrated = mode.startswith("Calibrated")
+    mode_str = mode if isinstance(mode, str) else "Balanced (spw=1.41)"
+    calibrated = mode_str.startswith("Calibrated")
     art_key = "classification_calibrated" if calibrated else "classification_balanced"
     if not artifact_status()[art_key]["exists"]:
         st.warning(
