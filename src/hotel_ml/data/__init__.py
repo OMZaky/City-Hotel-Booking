@@ -1,5 +1,3 @@
-"""Data loading, deterministic cleaning, and chronological splitting for H2."""
-
 from hotel_ml.data.cleaning import (
     APPROVED_INPUT_COLUMNS,
     FORBIDDEN_COLUMNS,

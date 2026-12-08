@@ -1,9 +1,3 @@
-"""Deterministic pre-split cleaning for City Hotel (H2.csv).
-
-Matches `notebooks/preprocessing.ipynb` and `reports/milestone1/data_quality_audit.md`
-row-for-row without learning any population statistics before splitting.
-"""
-
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -81,32 +75,12 @@ STATUS_TO_CANCELED: dict[str, int] = {
 
 @dataclass(frozen=True)
 class TemporalMetadata:
-    """Split-only calendar metadata; NEVER passed as predictive features."""
-
     booking_dates: pd.Series
     planned_departure_dates: pd.Series
     outcome_dates: pd.Series
 
 
 def clean_raw_h2(raw_df: pd.DataFrame) -> tuple[pd.DataFrame, pd.Series, dict[str, int]]:
-    """Apply fixed deterministic parsing, scope filtering, and outcome stripping.
-
-    Parameters
-    ----------
-    raw_df:
-        Raw `data/raw/H2.csv` read with `dtype="string", keep_default_na=False`.
-
-    Returns
-    -------
-    cleaned_df:
-        78,676 x 30 cleaned table (without `ReservationStatus` / `ReservationStatusDate`,
-        with `HasCompany` and datetime `ArrivalDate`).
-    reservation_status_dates:
-        Temporary datetime series aligned to `cleaned_df` for conservative outcome
-        availability checks during splitting.
-    audit_counts:
-        Row counts at each deterministic cleaning step.
-    """
     df = raw_df.copy()
     audit: dict[str, int] = {"raw_rows": len(df)}
 
@@ -126,7 +100,7 @@ def clean_raw_h2(raw_df: pd.DataFrame) -> tuple[pd.DataFrame, pd.Series, dict[st
         else:
             df[col] = numeric_series.astype("int64")
 
-    # Study scope: overnight bookings with >= 1 adult
+    # keep only overnight bookings with at least 1 adult
     mask_adults = df["Adults"] > 0
     audit["removed_no_adults"] = int((~mask_adults).sum())
     df = df.loc[mask_adults]
@@ -135,7 +109,7 @@ def clean_raw_h2(raw_df: pd.DataFrame) -> tuple[pd.DataFrame, pd.Series, dict[st
     audit["removed_no_nights"] = int((~mask_nights).sum())
     df = df.loc[mask_nights]
 
-    # Historical label-quality validation checks
+    # drop negative ADRs and rows where IsCanceled disagrees with ReservationStatus
     mask_adr = df["ADR"] >= 0
     audit["removed_negative_adr"] = int((~mask_adr).sum())
     df = df.loc[mask_adr]
@@ -167,7 +141,6 @@ def compute_temporal_metadata(
     cleaned_df: pd.DataFrame,
     reservation_status_dates: pd.Series,
 ) -> TemporalMetadata:
-    """Compute booking-entry and conservative outcome-availability dates."""
     arrival = pd.to_datetime(cleaned_df["ArrivalDate"])
     booking_dates = arrival - pd.to_timedelta(cleaned_df["LeadTime"], unit="D")
     total_nights = cleaned_df["StaysInWeekNights"] + cleaned_df["StaysInWeekendNights"]

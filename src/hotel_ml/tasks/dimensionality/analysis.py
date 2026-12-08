@@ -1,5 +1,3 @@
-"""Leakage-free PCA explained variance and supervised LDA representation comparisons."""
-
 from __future__ import annotations
 
 import time
@@ -23,7 +21,6 @@ def compute_pca_variance_profile(
     include_arrival_year: bool = False,
     min_agent_frequency: int = 50,
 ) -> dict[str, Any]:
-    """Fit scaled preprocessing + PCA on training data only and report retained components."""
     pipe = Pipeline(
         steps=[
             (
@@ -65,7 +62,6 @@ def compare_classification_representations(
     min_agent_frequency: int = 50,
     pca_variance: float = 0.95,
 ) -> pd.DataFrame:
-    """Compare Original, PCA, and supervised 1D LDA pipelines fit strictly on training rows."""
     base_est = (
         estimator
         if estimator is not None

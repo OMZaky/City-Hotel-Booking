@@ -1,5 +1,3 @@
-"""Mini-batch cosine-EMA k-means (e-means) clustering estimator."""
-
 from __future__ import annotations
 
 import numpy as np
@@ -8,8 +6,6 @@ from sklearn.cluster import kmeans_plusplus
 
 
 class EMeansClustering(ClusterMixin, BaseEstimator):
-    """Mini-batch EMA clustering with cosine learning-rate decay and dead-cluster revival."""
-
     def __init__(
         self,
         n_clusters: int = 6,
@@ -44,7 +40,6 @@ class EMeansClustering(ClusterMixin, BaseEstimator):
         return labels, d2_min
 
     def fit(self, X: np.ndarray, y=None) -> EMeansClustering:
-        """Fit mini-batch EMA centroids across `n_init` starts and keep lowest inertia."""
         X_arr = np.asarray(X, dtype=np.float64)
         if X_arr.ndim != 2 or len(X_arr) < self.n_clusters:
             raise ValueError("X must be a 2D array with at least n_clusters rows.")
@@ -92,7 +87,7 @@ class EMeansClustering(ClusterMixin, BaseEstimator):
                 full_labels, d2_min = self._assign_nearest(X_arr, centers)
                 history.append(float(d2_min.sum()))
 
-                # reseed undersized or empty clusters to high-error regions before final epoch
+                # move empty or tiny clusters to high-error points before last epoch
                 if epoch < self.n_epochs - 1:
                     counts = np.bincount(full_labels, minlength=self.n_clusters)
                     dead_ids = [
@@ -124,16 +119,13 @@ class EMeansClustering(ClusterMixin, BaseEstimator):
         return self
 
     def predict(self, X: np.ndarray) -> np.ndarray:
-        """Assign each row in `X` to the nearest learned centroid."""
         X_arr = np.asarray(X, dtype=np.float64)
         labels, _ = self._assign_nearest(X_arr, self.cluster_centers_)
         return labels
 
     def transform(self, X: np.ndarray) -> np.ndarray:
-        """Compute Euclidean distance from each sample to every cluster centroid."""
         X_arr = np.asarray(X, dtype=np.float64)
         return np.sqrt(self._squared_distances(X_arr, self.cluster_centers_))
 
     def fit_predict(self, X: np.ndarray, y=None) -> np.ndarray:
-        """Fit the model and return cluster labels."""
         return self.fit(X, y).labels_

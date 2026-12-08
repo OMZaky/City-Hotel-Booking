@@ -1,5 +1,3 @@
-"""Reusable ColumnTransformer and Pipeline builders (fit strictly on training data)."""
-
 from __future__ import annotations
 
 import numpy as np
@@ -14,8 +12,6 @@ from hotel_ml.features.transformers import BookingFeatureEngineer
 
 
 class NonNegativeRegressor(BaseEstimator, RegressorMixin):
-    """Wraps a regressor so predicted ADR values are clamped to >= 0."""
-
     def __init__(self, estimator=None, min_value: float = 0.0) -> None:
         self.estimator = estimator
         self.min_value = min_value
@@ -33,8 +29,6 @@ class NonNegativeRegressor(BaseEstimator, RegressorMixin):
 
 
 class ResidualHybridRegressor(BaseEstimator, RegressorMixin):
-    """Two-stage additive regressor: linear trend model plus non-linear residual booster."""
-
     def __init__(self, linear_estimator=None, residual_estimator=None, min_value: float = 0.0) -> None:
         self.linear_estimator = linear_estimator
         self.residual_estimator = residual_estimator
@@ -68,7 +62,6 @@ class ResidualHybridRegressor(BaseEstimator, RegressorMixin):
 
 
 def _clip_non_negative_log1p(X: np.ndarray) -> np.ndarray:
-    """Top-level picklable log1p helper safe for non-negative skewed features."""
     return np.log1p(np.clip(X, a_min=0.0, a_max=None))
 
 
@@ -79,11 +72,6 @@ def apply_training_target_cap(
     upper_cap: float | None = 1000.0,
     mode: str = "drop",
 ) -> tuple[pd.DataFrame, pd.Series, int]:
-    """Handle extreme corrupt target values (e.g., ADR=5400) strictly on TRAINING data.
-
-    Never call this on validation or test splits; evaluation must always run against
-    unmodified validation/test targets.
-    """
     if upper_cap is None:
         return X_train, y_train, 0
 
@@ -105,7 +93,6 @@ def compute_recency_weights(
     *,
     half_life_days: float | None = 90.0,
 ) -> np.ndarray | None:
-    """Compute exponential recency weights strictly from booking dates in `X`."""
     if half_life_days is None:
         return None
     booking_dates = pd.to_datetime(X["ArrivalDate"]) - pd.to_timedelta(X["LeadTime"], unit="D")
@@ -126,19 +113,6 @@ def build_supervised_preprocessor(
     min_low_card_frequency: float | None = 5,
     drop_collinear_totals: bool = False,
 ) -> Pipeline:
-    """Build a complete leakage-free preprocessing pipeline for Regression or Classification.
-
-    Parameters
-    ----------
-    scale_numeric:
-        True for linear/Ridge/LogReg/KNN/MLP/PCA/LDA; False for tree ensembles.
-    sparse_output:
-        Keep False (dense) for PCA, LDA, MLP, KNN (avoids sparse Euclidean issues).
-    min_agent_frequency:
-        Frequency threshold for grouping rare `Agent` IDs strictly on training folds.
-    drop_collinear_totals:
-        Optional guard for unregularized linear models (not needed for Ridge/LogReg).
-    """
     fe = BookingFeatureEngineer(
         include_arrival_year=include_arrival_year,
         add_cyclical_calendar=add_cyclical_calendar,
@@ -212,7 +186,6 @@ def build_clustering_preprocessor(
     use_log1p: bool = True,
     scale_binary: bool = False,
 ) -> ColumnTransformer:
-    """Build an unsupervised preprocessing transformer for mixed booking attributes."""
     binary_cols = list(binary_cols or [])
     log_set = set(log1p_cols or []) if use_log1p else set()
 

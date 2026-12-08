@@ -1,5 +1,3 @@
-"""Standardized evaluation metrics for Regression, Classification, and Clustering."""
-
 from __future__ import annotations
 
 from typing import Any
@@ -25,7 +23,6 @@ from sklearn.metrics import (
 
 
 def evaluate_regression(y_true: np.ndarray, y_pred: np.ndarray) -> dict[str, float]:
-    """Compute required regression metrics: MAE, MSE, RMSE, and R2."""
     return {
         "mae": float(mean_absolute_error(y_true, y_pred)),
         "mse": float(mean_squared_error(y_true, y_pred)),
@@ -39,7 +36,6 @@ def evaluate_classification(
     y_pred: np.ndarray,
     y_prob: np.ndarray | None = None,
 ) -> dict[str, Any]:
-    """Compute required classification metrics including ROC-AUC, PR-AUC, and confusion matrix."""
     cm = confusion_matrix(y_true, y_pred, labels=[0, 1])
     tn, fp, fn, tp = (int(x) for x in cm.ravel())
     metrics: dict[str, Any] = {
@@ -69,11 +65,6 @@ def evaluate_clustering(
     silhouette_sample_size: int | None = 10000,
     random_state: int = 42,
 ) -> dict[str, float | int]:
-    """Compute strictly unsupervised internal clustering metrics.
-
-    Handles noise label `-1` (if present, e.g., DBSCAN) by scoring non-noise points
-    and reporting the noise ratio explicitly.
-    """
     labels_arr = np.asarray(labels)
     valid_mask = labels_arr != -1
     noise_share = float((~valid_mask).mean())

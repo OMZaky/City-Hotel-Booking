@@ -1,5 +1,3 @@
-"""Training pipelines for all registered Task A (ADR regression) models."""
-
 from __future__ import annotations
 
 import gc
@@ -91,7 +89,6 @@ def _build_hybrid() -> ResidualHybridRegressor:
 
 
 def build_regression_model(model_id: str) -> Any:
-    """Construct the configured sklearn/XGBoost regression pipeline for model_id."""
     if model_id == "hybrid_ridge_xgb":
         return _build_hybrid()
     if model_id == "ridge":
@@ -219,7 +216,6 @@ def build_regression_model(model_id: str) -> Any:
 
 
 def train_regression_models(model_ids: Iterable[str] | None = None) -> dict[str, Any]:
-    """Train selected regression models on final_train, evaluate on test, and export artifacts."""
     selected = (
         list(model_ids)
         if model_ids is not None

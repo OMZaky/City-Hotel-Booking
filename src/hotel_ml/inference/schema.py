@@ -1,5 +1,3 @@
-"""Booking-time input schema constructor matching the exact 18-column H2 contract."""
-
 from __future__ import annotations
 
 import datetime as dt
@@ -41,11 +39,6 @@ def build_booking_row(
     customer_type: str = "Transient",
     has_company: int = 0,
 ) -> pd.DataFrame:
-    """Build a validated single-row DataFrame matching `APPROVED_INPUT_COLUMNS`.
-
-    Derives `ArrivalDateYear`, `ArrivalDateMonth`, `ArrivalDateWeekNumber`, and
-    `ArrivalDateDayOfMonth` consistently from `arrival_date`.
-    """
     if adults < 1:
         raise ValueError("Adults must be >= 1 to match the study scope.")
     if (stays_in_weekend_nights + stays_in_week_nights) < 1:

@@ -1,5 +1,3 @@
-"""Dataset I/O and task-specific (X, y) loaders enforcing the booking-time contract."""
-
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -25,8 +23,6 @@ SPLIT_NAMES: tuple[str, ...] = ("train", "validation", "test", "final_train")
 
 @dataclass(frozen=True)
 class TaskDatasets:
-    """Standardized supervised datasets for a single task (`ADR` or `IsCanceled`)."""
-
     task: str
     target_col: str
     X_train: pd.DataFrame
@@ -40,7 +36,6 @@ class TaskDatasets:
 
 
 def load_raw_h2(raw_path: str | Path = "data/raw/H2.csv") -> pd.DataFrame:
-    """Load raw City Hotel (H2.csv) preserving literal `NA` / `NULL` strings."""
     path = resolve_path(raw_path)
     return pd.read_csv(path, dtype="string", keep_default_na=False)
 
@@ -51,11 +46,6 @@ def regenerate_processed_datasets(
     *,
     write_csvs: bool = False,
 ) -> tuple[pd.DataFrame, dict[str, pd.DataFrame], dict[str, int]]:
-    """Run deterministic cleaning & chronological split directly from raw `H2.csv`.
-
-    `write_csvs` defaults to False so calling this in tests/pipelines never mutates
-    existing shared CSVs unless explicitly requested.
-    """
     raw_df = load_raw_h2(raw_path)
     cleaned_df, status_dates, audit_counts = clean_raw_h2(raw_df)
     metadata = compute_temporal_metadata(cleaned_df, status_dates)
@@ -72,7 +62,6 @@ def regenerate_processed_datasets(
 
 
 def load_cleaned_h2(processed_dir: str | Path = "data/processed") -> pd.DataFrame:
-    """Load the complete cleaned H2 table (`78,676 x 30`) with parsed `ArrivalDate`."""
     path = resolve_path(processed_dir) / "H2.csv"
     df = pd.read_csv(path, parse_dates=["ArrivalDate"])
     return df
@@ -83,12 +72,11 @@ def load_supervised_splits(
     *,
     verify: bool = True,
 ) -> dict[str, pd.DataFrame]:
-    """Load `train`, `validation`, `test`, and `final_train` CSVs with parsed dates."""
     base = resolve_path(processed_dir)
     splits: dict[str, pd.DataFrame] = {}
     for name in SPLIT_NAMES:
         df = pd.read_csv(base / f"{name}.csv", parse_dates=["ArrivalDate"])
-        # Ensure Agent remains clean string (not parsed as mixed float/str)
+        # keep Agent as text instead of mixed numbers/strings
         df["Agent"] = df["Agent"].astype(str).str.strip()
         splits[name] = df
 
@@ -110,10 +98,6 @@ def load_task_datasets(
     task: str,
     processed_dir: str | Path = "data/processed",
 ) -> TaskDatasets:
-    """Return strictly leakage-free (X, y) splits for `regression` or `classification`.
-
-    Neither `ADR` nor `IsCanceled` is ever present in X.
-    """
     if task == "regression":
         target_col = "ADR"
     elif task == "classification":

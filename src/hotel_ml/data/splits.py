@@ -1,5 +1,3 @@
-"""Chronological booking-time splitting, expanding calendar CV, and leakage checks."""
-
 from __future__ import annotations
 
 from collections.abc import Iterable
@@ -28,7 +26,6 @@ def build_chronological_splits(
     test_start: pd.Timestamp = TEST_START,
     test_end: pd.Timestamp = TEST_END,
 ) -> dict[str, pd.DataFrame]:
-    """Reproduce the four shared booking-time supervised partitions exactly."""
     booking_dates = metadata.booking_dates
     outcome_dates = metadata.outcome_dates
 
@@ -55,7 +52,6 @@ def build_predefined_holdout_split(
     train_df: pd.DataFrame,
     val_df: pd.DataFrame,
 ) -> tuple[pd.DataFrame, PredefinedSplit]:
-    """Concatenate train and validation with a sklearn `PredefinedSplit` (-1 train, 0 val)."""
     combined = pd.concat([train_df, val_df], axis=0, ignore_index=True)
     test_fold = np.concatenate(
         [np.full(len(train_df), -1, dtype=int), np.zeros(len(val_df), dtype=int)]
@@ -68,14 +64,6 @@ def build_expanding_calendar_folds(
     metadata: TemporalMetadata,
     cutoffs: Iterable[tuple[str, str]] | None = None,
 ) -> list[tuple[np.ndarray, np.ndarray]]:
-    """Build expanding-window calendar folds strictly inside the development period (< 2017-01-01).
-
-    Each fold enforces:
-      - train: booking_date < train_end AND outcome_date < train_end
-      - val:   train_end <= booking_date < val_end AND outcome_date < val_end
-
-    Returns positional index pairs into `cleaned_df` (which must have RangeIndex).
-    """
     if cutoffs is None:
         cutoffs = [
             ("2016-01-01", "2016-04-01"),
@@ -111,7 +99,6 @@ def assert_no_forbidden_columns(
     *,
     allow_targets: bool = False,
 ) -> None:
-    """Raise ValueError if any post-booking, outcome, or cross-task target column is present."""
     col_set = set(columns)
     bad = col_set & set(FORBIDDEN_COLUMNS)
     if bad:
@@ -130,7 +117,6 @@ def _exact_overlap_count(left: pd.DataFrame, right: pd.DataFrame, cols: list[str
 
 
 def verify_split_integrity(splits: dict[str, pd.DataFrame]) -> dict[str, int | bool]:
-    """Run automated data-leakage and boundary checks across the four splits."""
     feat_cols = list(APPROVED_INPUT_COLUMNS)
     expected_cols = feat_cols + list(TARGET_COLUMNS)
 

@@ -1,10 +1,3 @@
-"""Code-first registry of deployable models, champions, and evaluation metrics.
-
-To add, remove, or promote a model in the app:
-1. Add or remove a ModelSpec entry in MODEL_REGISTRY below.
-2. Set is_champion=True on exactly one model per task.
-"""
-
 from __future__ import annotations
 
 import json
@@ -19,8 +12,6 @@ from hotel_ml.config import get_artifacts_dir, get_outputs_dir, get_tables_dir
 
 @dataclass(frozen=True)
 class ModelSpec:
-    """Metadata describing one trainable and deployable model artifact."""
-
     model_id: str
     task: str
     display_name: str
@@ -31,6 +22,7 @@ class ModelSpec:
     is_champion: bool = False
 
 
+# add/remove models here and mark one is_champion=True per task
 MODEL_REGISTRY: dict[str, tuple[ModelSpec, ...]] = {
     "regression": (
         ModelSpec(
@@ -189,14 +181,12 @@ MODEL_REGISTRY: dict[str, tuple[ModelSpec, ...]] = {
 
 
 def get_models(task: str) -> list[ModelSpec]:
-    """Return all registered ModelSpec entries for a task."""
     if task not in MODEL_REGISTRY:
         raise KeyError(f"Unknown task: {task}")
     return list(MODEL_REGISTRY[task])
 
 
 def get_model(task: str, model_id: str) -> ModelSpec:
-    """Return the ModelSpec matching (task, model_id)."""
     for spec in get_models(task):
         if spec.model_id == model_id:
             return spec
@@ -204,13 +194,11 @@ def get_model(task: str, model_id: str) -> ModelSpec:
 
 
 def get_champion(task: str) -> ModelSpec:
-    """Return the ModelSpec marked as champion for a task."""
     specs = get_models(task)
     return next((s for s in specs if s.is_champion), specs[0])
 
 
 def get_artifact_path(spec: ModelSpec) -> Path:
-    """Return the on-disk .joblib path for a ModelSpec."""
     return get_artifacts_dir(spec.task) / spec.artifact_filename
 
 
@@ -224,7 +212,6 @@ def _clean_float(val: Any) -> float | None:
 
 
 def get_model_metrics(task: str, model_id: str) -> dict[str, Any]:
-    """Return evaluation metrics for (task, model_id) from runtime outputs or logs."""
     spec = get_model(task, model_id)
     metrics: dict[str, Any] = {}
 
