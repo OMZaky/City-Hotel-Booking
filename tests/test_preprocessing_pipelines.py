@@ -400,7 +400,39 @@ def test_emeans_clustering_fit_predict_and_joblib_roundtrip(tmp_path: Path) -> N
     np.testing.assert_array_equal(loaded.predict(X_syn), labels)
 
 
+def test_modular_task_packages_and_dimensionality_helpers() -> None:
+    from hotel_ml.pipeline import (
+        run_all,
+        train_classification_champion,
+        train_clustering_champions,
+        train_regression_champion,
+    )
+    from hotel_ml.tasks import (
+        EMeansClustering,
+        compare_classification_representations,
+        compute_pca_variance_profile,
+    )
 
+    assert callable(run_all)
+    assert callable(train_regression_champion)
+    assert callable(train_classification_champion)
+    assert callable(train_clustering_champions)
+    assert EMeansClustering is not None
 
+    ds = load_task_datasets("classification")
+    x_tr = ds.X_train.iloc[::50].reset_index(drop=True)
+    y_tr = ds.y_train.iloc[::50].reset_index(drop=True)
+    x_va = ds.X_val.iloc[::25].reset_index(drop=True)
+    y_va = ds.y_val.iloc[::25].reset_index(drop=True)
+
+    pca_profile = compute_pca_variance_profile(x_tr, min_agent_frequency=20)
+    assert 1 <= pca_profile["n_components_90"] <= pca_profile["n_components_95"] <= pca_profile["n_features"]
+
+    dr_df = compare_classification_representations(
+        x_tr, y_tr, x_va, y_va, min_agent_frequency=20, pca_variance=0.95
+    )
+    assert list(dr_df["representation"]) == ["original", "pca_95", "lda_1d"]
+    assert dr_df.loc[dr_df["representation"] == "lda_1d", "n_components"].iloc[0] == 1
+    assert np.all(np.isfinite(dr_df["roc_auc"]))
 
 

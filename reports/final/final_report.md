@@ -16,11 +16,11 @@
 
 ## 2. Leakage audit
 1. **Booking-time 18-column contract:** Supervised models use only `LeadTime`, `ArrivalDateYear`, `ArrivalDateMonth`, `ArrivalDateWeekNumber`, `ArrivalDateDayOfMonth`, `ArrivalDate`, `StaysInWeekendNights`, `StaysInWeekNights`, `Adults`, `Children`, `Babies`, `Meal`, `MarketSegment`, `DistributionChannel`, `ReservedRoomType`, `Agent`, `CustomerType`, and `HasCompany`.
-2. **Excluded targets and leakage columns:**
-   - Post-outcome status fields: `ReservationStatus`, `ReservationStatusDate`.
-   - Later-state snapshot fields: `Country`, `AssignedRoomType`, `BookingChanges`, `DepositType`, `DaysInWaitingList`, `IsRepeatedGuest`, `PreviousCancellations`, `PreviousBookingsNotCanceled`, `RequiredCarParkingSpaces`, `TotalOfSpecialRequests`.
-   - Cross-task isolation: `ADR` is never fed to `IsCanceled` models, and `IsCanceled` is never fed to `ADR` models.
-3. **Pipeline encapsulation and training-only transforms:** Missing `Children` imputation, rare `Agent` cardinality grouping (`min_frequency`), rare `"Undefined"` category grouping (`min_low_card_frequency=5`), `StandardScaler`, PCA, and LDA are all fit strictly inside `sklearn.pipeline.Pipeline` on training rows (`test.csv` never touched during feature selection, tuning, or threshold sweeps).
+2. **Task-specific leakage risks and mitigations:**
+   - **ADR Regression:** Excluded `IsCanceled` (cross-task target), `ReservationStatus`, `ReservationStatusDate`, `DepositType`, `AssignedRoomType`, `BookingChanges`, `RequiredCarParkingSpaces`, `TotalOfSpecialRequests`, `DaysInWaitingList`, `IsRepeatedGuest`, `PreviousCancellations`, `PreviousBookingsNotCanceled`, and `Country` because several are set or modified at check-in or correlate directly with post-booking rate changes. `ArrivalDateYear` is retained in Ridge Stage 1 to extrapolate 2015-to-2017 inflation linearly without leaking future targets.
+   - **IsCanceled Classification:** Excluded `ADR` (cross-task outcome/price realization) and all 12 post-booking snapshot fields above (`DepositType`, `BookingChanges`, `ReservationStatus`, etc.). Removed `ArrivalDateYear` because year is monotonically tied to chronological split boundaries and caused severe linear-model recall collapse in early runs. Removed `~39%` exact duplicate-row random leakage by enforcing strict chronological `ReservationStatusDate` splits.
+   - **Unsupervised Clustering:** Excluded both `ADR` and `IsCanceled` (used strictly post-hoc for business segment profiling) plus all post-booking snapshot fields. Replaced standardized sparse `Babies`/`Children` counts (`0.46%` non-zero) with unscaled binary `HasKids` so Euclidean/Ward distances do not form tiny outlier clusters (`0.44%`).
+3. **Separation of preprocessing, dimensionality reduction, tuning, and evaluation:** Missing `Children` imputation, rare `Agent` cardinality grouping (`min_frequency`), rare `"Undefined"` category grouping (`min_low_card_frequency=5`), `StandardScaler`, `PCA`, and `LDA` are all fit strictly inside `sklearn.pipeline.Pipeline` on training folds (`train` during CV/validation tuning, `final_train` for final model fitting). Chronological `test.csv` (`2017-01-01..2017-04-30`) is never inspected during feature engineering, threshold tuning, or hyperparameter optimization.
 4. **Colleague notebook fixes:**
    - Colleagues' random-split notebooks (`LogReg`, `Bagging`, `MLP`, `Linear_regression`, `RF`) kept post-booking snapshot fields (`DepositType`, `BookingChanges`, `AssignedRoomType`, `ADR` cross-task leak) and `~39%` exact duplicate booking twins, inflating scores (`Bagging 0.8708`, `MLP 0.8421`, `RF R2 0.8724`).
    - Teammate `xgboost.ipynb` tuned F1 at `0.50` (overfitting `max_depth=8, lr=0.2`), and `knn.ipynb` retained `ArrivalDateYear` (`0.6234` ROC-AUC). All 15 `omar_zaky` experiments run cleanly under the chronological contract.
@@ -106,6 +106,10 @@
 ---
 
 ## 7. Deployed pipeline, application, and limitations
-- **Reproducible CLI (`run_pipeline.py`):** Calls `src/hotel_ml/pipeline.py` to rebuild all 5 champion `.joblib` models, evaluation metrics, cluster profiles, and Seaborn figures cleanly from cleaned splits (`~26s` total on CPU).
+- **Modular architecture (`src/hotel_ml/`):** Core logic is organized into `data/`, `features/`, `preprocessing/`, `tuning/`, `evaluation/`, `inference/`, and per-task packages under `tasks/{regression,classification,clustering,dimensionality}/`, orchestrated by `pipeline.py`.
+- **Reproducible CLI (`run_pipeline.py`):** Calls `src/hotel_ml/pipeline.py` (`run_all`) to rebuild all 5 champion `.joblib` models, evaluation metrics, cluster profiles, and Seaborn figures cleanly from cleaned splits (`~26s` total on CPU):
+  - Full training rebuild: `python run_pipeline.py` (or `--task regression|classification|clustering --regenerate-data`)
+  - Interactive Streamlit GUI: `streamlit run app/main.py`
+  - Automated verification suite: `pytest -v`
 - **Interactive app (`app/main.py` + `src/hotel_ml/inference/`):** Artifact-first Streamlit interface covering EDA, model comparisons, hyperparameter logs, live ADR / cancellation / cluster predictions from the validated 18-column booking contract (`build_booking_row`), artifact regeneration controls, and the leakage audit.
 - **Known limitations:** Because `validation` covers `2016-07..12` bookings (`29.95%` cancel rate, max lead `173d`) while `test` covers `2017-01..04` bookings (`37.17%` cancel rate), probability thresholds tuned solely on winter validation underperform default `t=0.50` class-weighted models in peak summer; additionally, rare unseen corporate agent codes in `2017` (`28` unseen agents in `test`) fall back to grouped rare-agent encodings (`Agent` fallback).

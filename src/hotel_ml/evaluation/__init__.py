@@ -14,7 +14,11 @@ from hotel_ml.evaluation.plots import (
     plot_residuals,
     plot_roc_pr_curves,
 )
-from hotel_ml.evaluation.reporting import save_comparison_table, save_json_report
+from hotel_ml.evaluation.reporting import (
+    save_comparison_table,
+    save_json_report,
+    write_json,
+)
 
 __all__ = [
     "apply_seaborn_theme",
@@ -29,4 +33,5 @@ __all__ = [
     "plot_roc_pr_curves",
     "save_comparison_table",
     "save_json_report",
+    "write_json",
 ]
