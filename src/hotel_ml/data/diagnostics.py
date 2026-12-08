@@ -15,8 +15,11 @@ import seaborn as sns
 from hotel_ml.config import get_figures_dir
 from hotel_ml.data.loader import load_supervised_splits, regenerate_processed_datasets
 from hotel_ml.data.splits import verify_split_integrity
-from hotel_ml.evaluation.plots import apply_seaborn_theme
-from hotel_ml.evaluation.reporting import save_comparison_table, save_json_report
+from hotel_ml.evaluation import (
+    apply_seaborn_theme,
+    save_comparison_table,
+    save_json_report,
+)
 
 
 def compute_split_diagnostics(splits: dict[str, pd.DataFrame]) -> pd.DataFrame:

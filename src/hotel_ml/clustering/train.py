@@ -17,6 +17,7 @@ from sklearn.mixture import GaussianMixture
 from sklearn.model_selection import StratifiedShuffleSplit
 from sklearn.pipeline import Pipeline
 
+from hotel_ml.clustering.emeans import EMeansClustering
 from hotel_ml.config import (
     get_figures_dir,
     get_outputs_dir,
@@ -26,7 +27,6 @@ from hotel_ml.data import load_cleaned_h2
 from hotel_ml.evaluation import apply_seaborn_theme, evaluate_clustering, write_json
 from hotel_ml.preprocessing import build_clustering_preprocessor
 from hotel_ml.registry import get_artifact_path, get_model, get_models
-from hotel_ml.tasks.clustering.emeans import EMeansClustering
 
 
 def _summarize_clusters(

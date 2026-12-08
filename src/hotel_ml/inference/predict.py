@@ -8,12 +8,28 @@ import joblib
 import pandas as pd
 
 from hotel_ml.config import get_outputs_dir
+from hotel_ml.data.cleaning import APPROVED_INPUT_COLUMNS
 from hotel_ml.registry import (
     MODEL_REGISTRY,
     get_artifact_path,
     get_champion,
     get_model,
     get_models,
+)
+
+MONTH_NAMES: tuple[str, ...] = (
+    "January",
+    "February",
+    "March",
+    "April",
+    "May",
+    "June",
+    "July",
+    "August",
+    "September",
+    "October",
+    "November",
+    "December",
 )
 
 CLUSTERING_COLUMNS: list[str] = [
@@ -46,6 +62,54 @@ GMM_SEGMENT_LABELS: dict[int, str] = {
 }
 
 
+def build_booking_row(
+    *,
+    lead_time: int,
+    arrival_date: str | dt.date | pd.Timestamp,
+    stays_in_weekend_nights: int,
+    stays_in_week_nights: int,
+    adults: int,
+    children: float = 0.0,
+    babies: int = 0,
+    meal: str = "BB",
+    market_segment: str = "Online TA",
+    distribution_channel: str = "TA/TO",
+    reserved_room_type: str = "A",
+    agent: str = "9",
+    customer_type: str = "Transient",
+    has_company: int = 0,
+) -> pd.DataFrame:
+    if adults < 1:
+        raise ValueError("Adults must be >= 1 to match the study scope.")
+    if (stays_in_weekend_nights + stays_in_week_nights) < 1:
+        raise ValueError("Total reserved nights must be >= 1 to match the study scope.")
+    if lead_time < 0:
+        raise ValueError("LeadTime must be >= 0.")
+
+    ts = pd.Timestamp(arrival_date)
+    row = {
+        "LeadTime": int(lead_time),
+        "ArrivalDateYear": int(ts.year),
+        "ArrivalDateMonth": MONTH_NAMES[ts.month - 1],
+        "ArrivalDateWeekNumber": int(ts.isocalendar().week),
+        "ArrivalDateDayOfMonth": int(ts.day),
+        "ArrivalDate": ts,
+        "StaysInWeekendNights": int(stays_in_weekend_nights),
+        "StaysInWeekNights": int(stays_in_week_nights),
+        "Adults": int(adults),
+        "Children": float(children) if pd.notna(children) else float("nan"),
+        "Babies": int(babies),
+        "Meal": str(meal).strip(),
+        "MarketSegment": str(market_segment).strip(),
+        "DistributionChannel": str(distribution_channel).strip(),
+        "ReservedRoomType": str(reserved_room_type).strip(),
+        "Agent": str(agent).strip() or "no agent",
+        "CustomerType": str(customer_type).strip(),
+        "HasCompany": int(bool(has_company)),
+    }
+    return pd.DataFrame([row], columns=list(APPROVED_INPUT_COLUMNS))
+
+
 def _file_status(path: Path) -> dict[str, Any]:
     if path.exists():
         stat = path.stat()
@@ -55,12 +119,7 @@ def _file_status(path: Path) -> dict[str, Any]:
             "size_mb": round(stat.st_size / (1024 * 1024), 2),
             "updated_at": dt.datetime.fromtimestamp(stat.st_mtime).strftime("%Y-%m-%d %H:%M"),
         }
-    return {
-        "exists": False,
-        "path": str(path),
-        "size_mb": 0.0,
-        "updated_at": "missing",
-    }
+    return {"exists": False, "path": str(path), "size_mb": 0.0, "updated_at": "missing"}
 
 
 def artifact_status(task: str | None = None) -> list[dict[str, Any]]:
@@ -99,8 +158,7 @@ def predict_adr(
 ) -> float:
     chosen_id = model_id or get_champion("regression").model_id
     est = model if model is not None else load_model("regression", chosen_id)
-    pred = float(est.predict(booking_df)[0])
-    return max(0.0, pred)
+    return max(0.0, float(est.predict(booking_df)[0]))
 
 
 def predict_cancellation(
@@ -114,12 +172,7 @@ def predict_cancellation(
     est = model if model is not None else load_model("classification", chosen_id)
     prob = float(est.predict_proba(booking_df)[:, 1][0])
     pred = int(prob >= threshold)
-    if prob >= 0.65:
-        risk = "High Risk"
-    elif prob >= 0.40:
-        risk = "Medium Risk"
-    else:
-        risk = "Low Risk"
+    risk = "High Risk" if prob >= 0.65 else ("Medium Risk" if prob >= 0.40 else "Low Risk")
     return {
         "model_id": chosen_id,
         "probability": prob,

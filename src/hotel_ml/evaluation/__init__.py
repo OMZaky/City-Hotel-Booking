@@ -2,6 +2,9 @@ from hotel_ml.evaluation.metrics import (
     evaluate_classification,
     evaluate_clustering,
     evaluate_regression,
+    save_comparison_table,
+    save_json_report,
+    write_json,
 )
 from hotel_ml.evaluation.plots import (
     apply_seaborn_theme,
@@ -10,11 +13,6 @@ from hotel_ml.evaluation.plots import (
     plot_pca_variance,
     plot_residuals,
     plot_roc_pr_curves,
-)
-from hotel_ml.evaluation.reporting import (
-    save_comparison_table,
-    save_json_report,
-    write_json,
 )
 
 __all__ = [
