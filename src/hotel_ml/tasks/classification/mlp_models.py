@@ -12,6 +12,7 @@ import torch
 from sklearn.base import BaseEstimator, ClassifierMixin, TransformerMixin
 from sklearn.compose import ColumnTransformer
 from sklearn.impute import SimpleImputer
+from sklearn.model_selection import StratifiedKFold
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder, TargetEncoder
 from torch import nn
@@ -665,4 +666,228 @@ class TabularMLPClassifier(BaseEstimator, ClassifierMixin):
         return np.column_stack([1.0 - p_pos, p_pos]).astype(float)
 
     def predict(self, X: Any) -> np.ndarray:
+        return (self.predict_proba(X)[:, 1] >= 0.50).astype(int)
+
+
+def _prob_to_logit(p: np.ndarray) -> np.ndarray:
+    p_clip = np.clip(np.asarray(p, dtype=float), 1e-6, 1.0 - 1e-6)
+    return np.log(p_clip / (1.0 - p_clip))
+
+
+def _sigmoid(z: np.ndarray) -> np.ndarray:
+    return 1.0 / (1.0 + np.exp(-np.clip(z, -40.0, 40.0)))
+
+
+class HybridTabMXGBClassifier(BaseEstimator, ClassifierMixin):
+    """Hybrid TabM + XGBoost classifier supporting logit blending and OOF base-margin boosting."""
+
+    def __init__(
+        self,
+        mode: str = "logit_blend",
+        w_tabm: float = 0.55,
+        w_xgb: float = 0.45,
+        w_realmlp: float = 0.0,
+        tabm_pos_weight: float = 1.0,
+        xgb_scale_pos_weight: float = 1.0,
+        tabm_params: dict[str, Any] | None = None,
+        xgb_params: dict[str, Any] | None = None,
+        n_oof_folds: int = 5,
+        device: str = "auto",
+        random_state: int = 42,
+    ) -> None:
+        self.mode = mode
+        self.w_tabm = w_tabm
+        self.w_xgb = w_xgb
+        self.w_realmlp = w_realmlp
+        self.tabm_pos_weight = tabm_pos_weight
+        self.xgb_scale_pos_weight = xgb_scale_pos_weight
+        self.tabm_params = tabm_params
+        self.xgb_params = xgb_params
+        self.n_oof_folds = n_oof_folds
+        self.device = device
+        self.random_state = random_state
+
+    def _make_tabm_pipe(self, *, seed: int | None = None) -> Pipeline:
+        cfg: dict[str, Any] = {
+            "arch": "tabm",
+            "width": 128,
+            "n_layers": 3,
+            "dropout": 0.31470067420386955,
+            "lr": 0.0019474567621559778,
+            "weight_decay": 0.0012326403640344475,
+            "batch_size": 512,
+            "epochs": 14,
+            "label_smoothing": 0.02,
+            "pos_weight": self.tabm_pos_weight,
+            "k_ensemble": 24,
+            "n_cont_features": len(RichBookingFeatures.NUMERIC_COLS),
+            "swa_last_k": 4,
+            "device": self.device,
+            "random_state": self.random_state if seed is None else seed,
+        }
+        if self.tabm_params:
+            cfg.update(self.tabm_params)
+        return Pipeline(
+            steps=[
+                (
+                    "prep",
+                    build_mlp_preprocessor(
+                        use_ple=False,
+                        use_target_enc=True,
+                        min_agent_frequency=20,
+                        min_interaction_frequency=30,
+                    ),
+                ),
+                ("model", TabularMLPClassifier(**cfg)),
+            ]
+        )
+
+    def _make_realmlp_pipe(self) -> Pipeline:
+        return Pipeline(
+            steps=[
+                (
+                    "prep",
+                    build_mlp_preprocessor(
+                        use_ple=True,
+                        n_ple_bins=16,
+                        use_target_enc=True,
+                        min_agent_frequency=20,
+                        min_interaction_frequency=30,
+                    ),
+                ),
+                (
+                    "model",
+                    TabularMLPClassifier(
+                        arch="realmlp",
+                        width=256,
+                        n_layers=3,
+                        dropout=0.25,
+                        lr=1.2e-3,
+                        weight_decay=3e-3,
+                        batch_size=512,
+                        epochs=18,
+                        label_smoothing=0.02,
+                        pos_weight=self.tabm_pos_weight,
+                        n_cont_features=0,
+                        swa_last_k=4,
+                        device=self.device,
+                        random_state=self.random_state,
+                    ),
+                ),
+            ]
+        )
+
+    def _make_xgb_parts(self) -> tuple[Pipeline, Any]:
+        from xgboost import XGBClassifier
+
+        from hotel_ml.preprocessing import build_supervised_preprocessor
+
+        prep = build_supervised_preprocessor(
+            include_arrival_year=False,
+            include_arrival_month=True,
+            add_cyclical_calendar=False,
+            add_stay_guest_ratios=False,
+            scale_numeric=False,
+            sparse_output=False,
+            min_agent_frequency=20,
+            min_low_card_frequency=5,
+        )
+        if self.mode == "base_margin":
+            defaults: dict[str, Any] = {
+                "n_estimators": 500,
+                "learning_rate": 0.015,
+                "max_depth": 4,
+                "min_child_weight": 10,
+                "subsample": 0.75,
+                "colsample_bytree": 0.75,
+                "reg_alpha": 0.2,
+                "reg_lambda": 10.0,
+                "gamma": 0.1,
+                "scale_pos_weight": self.xgb_scale_pos_weight,
+                "tree_method": "hist",
+                "device": "cpu",
+                "eval_metric": "logloss",
+                "random_state": self.random_state,
+                "n_jobs": -1,
+            }
+        else:
+            defaults = {
+                "n_estimators": 1200,
+                "learning_rate": 0.008,
+                "max_depth": 5,
+                "min_child_weight": 8,
+                "subsample": 0.75,
+                "colsample_bytree": 0.75,
+                "reg_alpha": 0.1,
+                "reg_lambda": 8.0,
+                "gamma": 0.1,
+                "scale_pos_weight": self.xgb_scale_pos_weight,
+                "tree_method": "hist",
+                "device": "cpu",
+                "eval_metric": "logloss",
+                "random_state": self.random_state,
+                "n_jobs": -1,
+            }
+        if self.xgb_params:
+            defaults.update(self.xgb_params)
+        return prep, XGBClassifier(**defaults)
+
+    def fit(self, X: pd.DataFrame, y: Any) -> HybridTabMXGBClassifier:
+        y_arr = np.asarray(y, dtype=int).reshape(-1)
+        self.classes_ = np.array([0, 1], dtype=int)
+
+        if self.mode == "logit_blend":
+            self.tabm_pipe_ = self._make_tabm_pipe()
+            self.tabm_pipe_.fit(X, y_arr)
+
+            xgb_prep, xgb_clf = self._make_xgb_parts()
+            self.xgb_pipe_ = Pipeline([("prep", xgb_prep), ("model", xgb_clf)])
+            self.xgb_pipe_.fit(X, y_arr)
+
+            if self.w_realmlp > 0.0:
+                self.realmlp_pipe_: Pipeline | None = self._make_realmlp_pipe()
+                self.realmlp_pipe_.fit(X, y_arr)
+            else:
+                self.realmlp_pipe_ = None
+            return self
+
+        if self.mode == "base_margin":
+            skf = StratifiedKFold(n_splits=self.n_oof_folds, shuffle=True, random_state=self.random_state)
+            oof_probs = np.zeros(len(X), dtype=float)
+            for fold_idx, (tr_idx, val_idx) in enumerate(skf.split(X, y_arr)):
+                fold_pipe = self._make_tabm_pipe(seed=self.random_state + fold_idx)
+                fold_pipe.fit(X.iloc[tr_idx], y_arr[tr_idx])
+                oof_probs[val_idx] = fold_pipe.predict_proba(X.iloc[val_idx])[:, 1]
+
+            self.tabm_pipe_ = self._make_tabm_pipe()
+            self.tabm_pipe_.fit(X, y_arr)
+
+            self.xgb_prep_, self.xgb_model_ = self._make_xgb_parts()
+            X_xgb = self.xgb_prep_.fit_transform(X, y_arr)
+            self.xgb_model_.fit(X_xgb, y_arr, base_margin=_prob_to_logit(oof_probs))
+            return self
+
+        raise ValueError(f"Unknown mode '{self.mode}'. Expected 'logit_blend' or 'base_margin'.")
+
+    def predict_proba(self, X: pd.DataFrame) -> np.ndarray:
+        p_tabm = self.tabm_pipe_.predict_proba(X)[:, 1]
+        if self.mode == "base_margin":
+            X_xgb = self.xgb_prep_.transform(X)
+            p_pos = self.xgb_model_.predict_proba(X_xgb, base_margin=_prob_to_logit(p_tabm))[:, 1]
+            return np.column_stack([1.0 - p_pos, p_pos]).astype(float)
+
+        p_xgb = self.xgb_pipe_.predict_proba(X)[:, 1]
+        total_w = float(self.w_tabm + self.w_xgb + self.w_realmlp)
+        if total_w <= 0.0:
+            raise ValueError("Sum of blend weights must be > 0.")
+
+        z = (self.w_tabm * _prob_to_logit(p_tabm) + self.w_xgb * _prob_to_logit(p_xgb)) / total_w
+        if self.realmlp_pipe_ is not None and self.w_realmlp > 0.0:
+            p_real = self.realmlp_pipe_.predict_proba(X)[:, 1]
+            z = z + (self.w_realmlp / total_w) * _prob_to_logit(p_real)
+
+        p_pos = _sigmoid(z)
+        return np.column_stack([1.0 - p_pos, p_pos]).astype(float)
+
+    def predict(self, X: pd.DataFrame) -> np.ndarray:
         return (self.predict_proba(X)[:, 1] >= 0.50).astype(int)

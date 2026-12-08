@@ -124,8 +124,8 @@ MODEL_REGISTRY: dict[str, tuple[ModelSpec, ...]] = {
             display_name="TabM + PLR Neural Network (k=16)",
             model_family="MLP",
             artifact_filename="mlp_tabm_clf_model.joblib",
-            log_run_id="Run2_PyTorch_TabM_PLR",
-            description="ICLR 2025 BatchEnsemble MLP (k=16) with Periodic PLR embeddings, RealMLPScaler, and SWA.",
+            log_run_id="Run2_ColabOptuna_TabM_PLR",
+            description="ICLR 2025 BatchEnsemble MLP (k=24) with Periodic PLR embeddings, RealMLPScaler, and SWA.",
         ),
         ModelSpec(
             model_id="bagging",
