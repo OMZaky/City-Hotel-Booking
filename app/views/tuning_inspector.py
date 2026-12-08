@@ -5,7 +5,7 @@ from __future__ import annotations
 import pandas as pd
 import streamlit as st
 
-from app_pages._common import TABLES_DIR, clean_decision_label, load_csv_cached
+from common import TABLES_DIR, clean_decision_label, load_csv_cached
 
 st.caption(
     "Inspect every baseline, tuned configuration, dimensionality probe, "

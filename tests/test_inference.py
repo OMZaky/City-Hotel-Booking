@@ -19,14 +19,14 @@ from hotel_ml.inference import (
 )
 
 APP_PAGES = [
-    "app_pages/overview.py",
-    "app_pages/model_comparison.py",
-    "app_pages/tuning_inspector.py",
-    "app_pages/adr_predictor.py",
-    "app_pages/cancellation_predictor.py",
-    "app_pages/clustering_explorer.py",
-    "app_pages/artifacts_pipeline.py",
-    "app_pages/leakage_audit.py",
+    "views/overview.py",
+    "views/model_comparison.py",
+    "views/tuning_inspector.py",
+    "views/adr_predictor.py",
+    "views/cancellation_predictor.py",
+    "views/clustering_explorer.py",
+    "views/artifacts_pipeline.py",
+    "views/leakage_audit.py",
 ]
 
 
@@ -88,7 +88,7 @@ def test_saved_artifacts_predict_end_to_end() -> None:
 
 
 def test_streamlit_app_renders_all_pages_without_errors() -> None:
-    app_path = Path(__file__).resolve().parents[1] / "app.py"
+    app_path = Path(__file__).resolve().parents[1] / "app" / "main.py"
     at = AppTest.from_file(app_path, default_timeout=25.0).run()
     assert not at.exception
 
@@ -98,17 +98,17 @@ def test_streamlit_app_renders_all_pages_without_errors() -> None:
 
 
 def test_streamlit_predictor_and_audit_interactions() -> None:
-    app_path = Path(__file__).resolve().parents[1] / "app.py"
+    app_path = Path(__file__).resolve().parents[1] / "app" / "main.py"
     at = AppTest.from_file(app_path, default_timeout=25.0).run()
 
     # Model comparison: all 4 segmented control views render without errors
-    at.switch_page("app_pages/model_comparison.py").run()
+    at.switch_page("views/model_comparison.py").run()
     for view in ("Regression (ADR)", "Classification (IsCanceled)", "Clustering (Segments)", "PCA and LDA"):
         at.segmented_control(key="comparison_view").set_value(view).run()
         assert not at.exception, f"Comparison view '{view}' failed: {at.exception}"
 
     # ADR predictor: switching preset updates form values and renders prediction metrics
-    at.switch_page("app_pages/adr_predictor.py").run()
+    at.switch_page("views/adr_predictor.py").run()
     assert not at.exception
     at.segmented_control(key="adr_preset").set_value("3-adult group").run()
     assert not at.exception
@@ -120,14 +120,14 @@ def test_streamlit_predictor_and_audit_interactions() -> None:
     assert at.session_state["adr_has_company"] is True
 
     # Cancellation predictor: switching variant updates metrics without error
-    at.switch_page("app_pages/cancellation_predictor.py").run()
+    at.switch_page("views/cancellation_predictor.py").run()
     assert not at.exception
     at.segmented_control(key="clf_model_variant").set_value("Calibrated (spw=1.0)").run()
     assert not at.exception
     assert any("ECE 0.0310" in m.delta for m in at.metric)
 
     # Leakage audit: two separate schema tables with zero missing cells (18 approved, 12 excluded)
-    at.switch_page("app_pages/leakage_audit.py").run()
+    at.switch_page("views/leakage_audit.py").run()
     assert not at.exception
     assert len(at.dataframe) == 2
     assert len(at.dataframe[0].value) == 18

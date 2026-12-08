@@ -7,7 +7,7 @@ from pathlib import Path
 import pandas as pd
 import streamlit as st
 
-from app_pages._common import FIGURES_DIR
+from common import FIGURES_DIR
 from hotel_ml.config import resolve_path
 from hotel_ml.inference import artifact_status
 from hotel_ml.pipeline import run_all

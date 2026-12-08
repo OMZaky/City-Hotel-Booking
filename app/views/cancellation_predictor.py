@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import streamlit as st
 
-from app_pages._common import booking_input_form, get_cached_model, show_figure
+from common import booking_input_form, get_cached_model, show_figure
 from hotel_ml.inference import artifact_status, predict_cancellation
 
 st.caption(

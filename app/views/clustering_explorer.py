@@ -5,7 +5,7 @@ from __future__ import annotations
 import pandas as pd
 import streamlit as st
 
-from app_pages._common import (
+from common import (
     TABLES_DIR,
     booking_input_form,
     clean_decision_label,

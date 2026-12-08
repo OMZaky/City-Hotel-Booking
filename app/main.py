@@ -14,7 +14,7 @@ st.set_page_config(
 pages = {
     "Overview": [
         st.Page(
-            "app_pages/overview.py",
+            "views/overview.py",
             title="Overview and EDA",
             icon=":material/dashboard:",
             url_path="overview",
@@ -25,7 +25,7 @@ pages = {
             ),
         ),
         st.Page(
-            "app_pages/model_comparison.py",
+            "views/model_comparison.py",
             title="Model comparison",
             icon=":material/bar_chart:",
             url_path="model_comparison",
@@ -35,7 +35,7 @@ pages = {
             ),
         ),
         st.Page(
-            "app_pages/tuning_inspector.py",
+            "views/tuning_inspector.py",
             title="Tuning inspector",
             icon=":material/tune:",
             url_path="tuning_inspector",
@@ -47,7 +47,7 @@ pages = {
     ],
     "Predictors": [
         st.Page(
-            "app_pages/adr_predictor.py",
+            "views/adr_predictor.py",
             title="ADR predictor",
             icon=":material/payments:",
             url_path="adr_predictor",
@@ -57,7 +57,7 @@ pages = {
             ),
         ),
         st.Page(
-            "app_pages/cancellation_predictor.py",
+            "views/cancellation_predictor.py",
             title="Cancellation predictor",
             icon=":material/event_busy:",
             url_path="cancellation_predictor",
@@ -67,7 +67,7 @@ pages = {
             ),
         ),
         st.Page(
-            "app_pages/clustering_explorer.py",
+            "views/clustering_explorer.py",
             title="Clustering explorer",
             icon=":material/hub:",
             url_path="clustering_explorer",
@@ -79,7 +79,7 @@ pages = {
     ],
     "System": [
         st.Page(
-            "app_pages/artifacts_pipeline.py",
+            "views/artifacts_pipeline.py",
             title="Artifacts and pipeline",
             icon=":material/model_training:",
             url_path="artifacts_pipeline",
@@ -89,7 +89,7 @@ pages = {
             ),
         ),
         st.Page(
-            "app_pages/leakage_audit.py",
+            "views/leakage_audit.py",
             title="Champions and audit",
             icon=":material/verified_user:",
             url_path="leakage_audit",

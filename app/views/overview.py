@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import streamlit as st
 
-from app_pages._common import TABLES_DIR, load_csv_cached, show_figure
+from common import TABLES_DIR, load_csv_cached, show_figure
 from hotel_ml.data import APPROVED_INPUT_COLUMNS
 
 SPLIT_LABELS = {
