@@ -17,3 +17,9 @@ Team members:
 - Omar Mohamed Mahmoud 24P0270
 
 repo link (for milestone 1 submission : https://github.com/OMZaky/City-Hotel-Booking.git)
+
+App Run Command :
+
+```
+.\.venv\Scripts\streamlit.exe run app/main.py
+```
