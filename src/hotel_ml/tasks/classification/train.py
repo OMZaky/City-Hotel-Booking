@@ -27,6 +27,11 @@ from hotel_ml.evaluation import (
 )
 from hotel_ml.preprocessing import build_supervised_preprocessor
 from hotel_ml.registry import get_artifact_path, get_model, get_models
+from hotel_ml.tasks.classification.mlp_models import (
+    RichBookingFeatures,
+    TabularMLPClassifier,
+    build_mlp_preprocessor,
+)
 
 
 def _build_xgb_clf_pipeline(scale_pos_weight: float) -> Pipeline:
@@ -131,6 +136,40 @@ def build_classification_model(model_id: str, *, scale_pos_weight: float = 1.41)
                         batch_size=128,
                         max_iter=60,
                         early_stopping=True,
+                        random_state=42,
+                    ),
+                ),
+            ]
+        )
+    if model_id == "mlp_tabm":
+        return Pipeline(
+            steps=[
+                (
+                    "prep",
+                    build_mlp_preprocessor(
+                        use_ple=False,
+                        use_target_enc=False,
+                        min_agent_frequency=20,
+                        min_interaction_frequency=30,
+                    ),
+                ),
+                (
+                    "model",
+                    TabularMLPClassifier(
+                        arch="tabm",
+                        width=192,
+                        n_layers=3,
+                        dropout=0.25,
+                        lr=1.5e-3,
+                        weight_decay=2e-3,
+                        batch_size=512,
+                        epochs=18,
+                        label_smoothing=0.02,
+                        pos_weight=1.0,
+                        k_ensemble=16,
+                        n_cont_features=len(RichBookingFeatures.NUMERIC_COLS),
+                        swa_last_k=4,
+                        device="auto",
                         random_state=42,
                     ),
                 ),

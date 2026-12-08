@@ -436,3 +436,46 @@ def test_modular_task_packages_and_dimensionality_helpers() -> None:
     assert np.all(np.isfinite(dr_df["roc_auc"]))
 
 
+def test_tabm_mlp_pipeline_smoke_and_joblib_roundtrip(tmp_path: Path) -> None:
+    from hotel_ml.tasks.classification.mlp_models import (
+        RichBookingFeatures,
+        TabularMLPClassifier,
+        build_mlp_preprocessor,
+    )
+
+    ds = load_task_datasets("classification")
+    x_tr = ds.X_train.iloc[::50].reset_index(drop=True)
+    y_tr = ds.y_train.iloc[::50].astype(int).to_numpy()
+    x_va = ds.X_val.iloc[::50].reset_index(drop=True)
+
+    pipe = Pipeline([
+        ("prep", build_mlp_preprocessor(use_ple=False, use_target_enc=False, min_agent_frequency=10)),
+        (
+            "model",
+            TabularMLPClassifier(
+                arch="tabm",
+                width=32,
+                n_layers=2,
+                dropout=0.1,
+                batch_size=128,
+                epochs=2,
+                k_ensemble=4,
+                n_cont_features=len(RichBookingFeatures.NUMERIC_COLS),
+                swa_last_k=1,
+                device="cpu",
+                random_state=42,
+            ),
+        ),
+    ])
+    pipe.fit(x_tr, y_tr)
+    probs = pipe.predict_proba(x_va)
+    assert probs.shape == (len(x_va), 2)
+    assert np.all((probs >= 0.0) & (probs <= 1.0))
+
+    artifact = tmp_path / "tabm_smoke.joblib"
+    joblib.dump(pipe, artifact)
+    loaded = joblib.load(artifact)
+    np.testing.assert_allclose(loaded.predict_proba(x_va), probs, atol=1e-6)
+
+
+

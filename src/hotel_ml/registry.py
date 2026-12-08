@@ -119,6 +119,15 @@ MODEL_REGISTRY: dict[str, tuple[ModelSpec, ...]] = {
             description="Scaled 128-unit ReLU neural network trained with L2 alpha=0.5.",
         ),
         ModelSpec(
+            model_id="mlp_tabm",
+            task="classification",
+            display_name="TabM + PLR Neural Network (k=16)",
+            model_family="MLP",
+            artifact_filename="mlp_tabm_clf_model.joblib",
+            log_run_id="Run2_PyTorch_TabM_PLR",
+            description="ICLR 2025 BatchEnsemble MLP (k=16) with Periodic PLR embeddings, RealMLPScaler, and SWA.",
+        ),
+        ModelSpec(
             model_id="bagging",
             task="classification",
             display_name="Bagged Decision Trees",
