@@ -11,13 +11,12 @@ import numpy as np
 import pandas as pd
 import seaborn as sns
 from scipy.cluster.hierarchy import dendrogram, linkage
-from sklearn.cluster import KMeans
 from sklearn.decomposition import PCA
-from sklearn.mixture import GaussianMixture
 from sklearn.model_selection import StratifiedShuffleSplit
-from sklearn.pipeline import Pipeline
 
-from hotel_ml.clustering.emeans import EMeansClustering
+from hotel_ml.clustering.emeans import build_emeans
+from hotel_ml.clustering.gmm import build_gmm
+from hotel_ml.clustering.kmeans import build_kmeans
 from hotel_ml.config import (
     get_figures_dir,
     get_outputs_dir,
@@ -81,7 +80,7 @@ def _build_clustering_pipeline(
     cat_cols: list[str],
     bin_cols: list[str],
     log1p_cols: list[str],
-) -> Pipeline:
+) -> Any:
     prep = build_clustering_preprocessor(
         num_cols,
         cat_cols,
@@ -90,31 +89,14 @@ def _build_clustering_pipeline(
         use_log1p=False,
         scale_binary=False,
     )
-    if model_id == "kmeans":
-        estimator: Any = KMeans(n_clusters=6, n_init=10, random_state=42)
-    elif model_id == "gmm":
-        estimator = GaussianMixture(
-            n_components=3,
-            covariance_type="tied",
-            reg_covar=1e-4,
-            n_init=5,
-            max_iter=250,
-            random_state=42,
-        )
-    elif model_id == "emeans":
-        estimator = EMeansClustering(
-            n_clusters=2,
-            batch_size=1024,
-            n_epochs=25,
-            lr_max=0.15,
-            lr_min=0.01,
-            n_init=3,
-            random_state=42,
-        )
-    else:
+    builders = {
+        "kmeans": build_kmeans,
+        "gmm": build_gmm,
+        "emeans": build_emeans,
+    }
+    if model_id not in builders:
         raise KeyError(f"Unknown clustering model_id: {model_id}")
-
-    return Pipeline([("prep", prep), ("pca", PCA(n_components=0.90, random_state=42)), ("model", estimator)])
+    return builders[model_id](prep)
 
 
 def train_clustering_models(model_ids: Iterable[str] | None = None) -> dict[str, Any]:

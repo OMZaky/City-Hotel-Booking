@@ -7,8 +7,16 @@ from typing import Any
 
 import joblib
 from sklearn.metrics import confusion_matrix
+from sklearn.pipeline import Pipeline
 
-from hotel_ml.classification.models import build_classification_model
+from hotel_ml.classification.bagging import build_bagging
+from hotel_ml.classification.hybrid_tabm_xgb import build_hybrid_tabm_xgb
+from hotel_ml.classification.knn import build_knn
+from hotel_ml.classification.logreg import build_logreg
+from hotel_ml.classification.mlp import build_mlp
+from hotel_ml.classification.random_forest import build_random_forest
+from hotel_ml.classification.tabm import build_tabm
+from hotel_ml.classification.xgboost import build_xgboost
 from hotel_ml.config import get_figures_dir, get_outputs_dir
 from hotel_ml.data import load_task_datasets
 from hotel_ml.evaluation import (
@@ -18,6 +26,25 @@ from hotel_ml.evaluation import (
     write_json,
 )
 from hotel_ml.registry import get_artifact_path, get_model, get_models
+
+
+def build_classification_model(model_id: str, *, scale_pos_weight: float = 1.41) -> Pipeline:
+    if model_id == "xgboost_balanced":
+        return build_xgboost(scale_pos_weight)
+    if model_id == "xgboost_calibrated":
+        return build_xgboost(1.0)
+    builders = {
+        "random_forest": build_random_forest,
+        "mlp": build_mlp,
+        "mlp_tabm": build_tabm,
+        "hybrid_tabm_xgb": build_hybrid_tabm_xgb,
+        "bagging": build_bagging,
+        "logreg": build_logreg,
+        "knn": build_knn,
+    }
+    if model_id not in builders:
+        raise KeyError(f"Unknown classification model_id: {model_id}")
+    return builders[model_id]()
 
 
 def train_classification_models(model_ids: Iterable[str] | None = None) -> dict[str, Any]:

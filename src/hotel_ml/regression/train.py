@@ -17,7 +17,25 @@ from hotel_ml.evaluation import (
 )
 from hotel_ml.preprocessing import apply_training_target_cap
 from hotel_ml.registry import get_artifact_path, get_model, get_models
-from hotel_ml.regression.models import build_regression_model
+from hotel_ml.regression.hybrid_ridge_xgb import build_hybrid_ridge_xgb
+from hotel_ml.regression.mlp import build_mlp
+from hotel_ml.regression.random_forest import build_random_forest
+from hotel_ml.regression.ridge import build_ridge
+from hotel_ml.regression.xgboost import build_xgboost
+
+REGRESSION_BUILDERS = {
+    "hybrid_ridge_xgb": build_hybrid_ridge_xgb,
+    "ridge": build_ridge,
+    "random_forest": build_random_forest,
+    "xgboost": build_xgboost,
+    "mlp": build_mlp,
+}
+
+
+def build_regression_model(model_id: str) -> Any:
+    if model_id not in REGRESSION_BUILDERS:
+        raise KeyError(f"Unknown regression model_id: {model_id}")
+    return REGRESSION_BUILDERS[model_id]()
 
 
 def train_regression_models(model_ids: Iterable[str] | None = None) -> dict[str, Any]:
