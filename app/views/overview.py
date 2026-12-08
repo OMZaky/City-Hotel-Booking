@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import streamlit as st
 
-from common import TABLES_DIR, load_csv_cached, show_figure
+from common import TABLES_DIR, load_csv_cached, load_json_cached, show_figure
 from hotel_ml.data import APPROVED_INPUT_COLUMNS
 
 SPLIT_LABELS = {
@@ -19,10 +19,19 @@ st.caption(
     "cancellation classification, and unsupervised guest segmentation."
 )
 
+audit_summary = load_json_cached(str(TABLES_DIR / "data_quality_audit_summary.json")) or {}
+clean_audit = audit_summary.get("cleaning_audit", {})
+split_audit = audit_summary.get("split_integrity", {})
+
+raw_rows = clean_audit.get("raw_rows")
+cleaned_rows = clean_audit.get("cleaned_rows")
+removed_rows = clean_audit.get("total_removed")
+test_rows = split_audit.get("test_rows")
+
 with st.grid(4):
     st.metric(
         "Raw H2 bookings",
-        "79,330",
+        f"{int(raw_rows):,}" if raw_rows is not None else "n/a",
         delta="Full hotel subset",
         delta_color="off",
         border=True,
@@ -30,8 +39,8 @@ with st.grid(4):
     )
     st.metric(
         "Cleaned bookings",
-        "78,676",
-        delta="-654 zero-night rows",
+        f"{int(cleaned_rows):,}" if cleaned_rows is not None else "n/a",
+        delta=f"-{int(removed_rows):,} invalid rows" if removed_rows is not None else "Validated scope",
         delta_color="off",
         border=True,
         height="stretch",
@@ -46,7 +55,7 @@ with st.grid(4):
     )
     st.metric(
         "Chronological test rows",
-        "13,321",
+        f"{int(test_rows):,}" if test_rows is not None else "n/a",
         delta="2017 booking holdout",
         delta_color="off",
         border=True,
@@ -60,12 +69,12 @@ if splits_df is not None:
     with st.container(border=True):
         st.subheader("Chronological splits and feature drift", icon=":material/date_range:")
         st.caption(
-            "Strict ReservationStatusDate boundaries prevent any overlap between training and test periods."
+            "Strict booking-date boundaries prevent any overlap between training and test periods."
         )
         st.dataframe(
             display_splits,
             hide_index=True,
-            alt="Row counts, booking windows, arrival spans, cancellation rates, ADR stats, and agent coverage across chronological splits",
+            alt="Row counts, booking dates, arrival windows, cancellation rates, and ADR stats across chronological splits",
             column_config={
                 "split": st.column_config.TextColumn("Split", pinned=True),
                 "rows": st.column_config.NumberColumn("Rows", format="%,d"),

@@ -1,4 +1,4 @@
-﻿"""Task-specific training and analysis pipelines for City Hotel (H2)."""
+"""Task-specific training and analysis pipelines for City Hotel (H2)."""
 
 from hotel_ml.tasks.classification import train_classification_champion
 from hotel_ml.tasks.clustering import EMeansClustering, train_clustering_champions

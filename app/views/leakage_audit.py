@@ -9,9 +9,11 @@ import pandas as pd
 import streamlit as st
 
 from hotel_ml.data import APPROVED_INPUT_COLUMNS, FORBIDDEN_COLUMNS
+from hotel_ml.inference import all_artifact_status
+from hotel_ml.registry import get_model_metrics, get_model_spec, load_gui_selection
 
 st.caption(
-    "Summary of final deployed champion models alongside the strict booking-time feature contract "
+    "Summary of your active champion models alongside the strict booking-time feature contract "
     "and excluded post-booking leakage columns."
 )
 
@@ -51,9 +53,16 @@ FORBIDDEN_REASONS: dict[str, str] = {
     "Country": "Omitted to prevent nationality bias and post-booking ID enrichment",
 }
 
+TASK_HEADERS = {
+    "regression": "Regression (ADR)",
+    "classification": "Classification (IsCanceled)",
+    "clustering": "Clustering (Segments)",
+}
+
+
 @dataclass(frozen=True)
 class ChampionCard:
-    task: str
+    task_label: str
     badge: str
     color: Literal["green", "blue"]
     model: str
@@ -61,50 +70,64 @@ class ChampionCard:
     rationale: str
 
 
-CHAMPIONS: tuple[ChampionCard, ...] = (
-    ChampionCard(
-        task="Regression (ADR)",
-        badge="Deployed champion",
-        color="green",
-        model="Hybrid Ridge (alpha=200) + XGBoost",
-        highlights=(
-            "Test R2: 0.7481",
-            "RMSE: €20.90 | MAE: €15.30",
-            "WAPE: 12.71%",
-        ),
-        rationale="Combines Ridge linear multi-year inflation trend with XGBoost residual adjustments.",
-    ),
-    ChampionCard(
-        task="Classification (IsCanceled)",
-        badge="Deployed champion",
-        color="green",
-        model="XGBoost Run 2 (Balanced + Calibrated)",
-        highlights=(
-            "Test ROC-AUC: 0.7728 | PR-AUC: 0.6941",
-            "Balanced accuracy: 70.05% | Top-10% lift: 2.35x",
-            "Calibrated variant ECE: 0.0310",
-        ),
-        rationale="Strong chronological ranking and balanced recall without Year leakage.",
-    ),
-    ChampionCard(
-        task="Clustering (Segments)",
-        badge="Dual champions",
-        color="blue",
-        model="K-Means (k=6) + GMM (k=3, tied)",
-        highlights=(
-            "PCA 90% (9 components): Sil 0.2076 / 0.2087",
-            "ADR spread: €68.87 across K-Means segments",
-            "Cancel spread: 39.21 pp across GMM macro groups",
-        ),
-        rationale="Separates high-risk advance groups from stable corporate bookings unsupervised.",
-    ),
-)
+def _build_highlights(task: str, metrics: dict[str, float]) -> tuple[str, ...]:
+    if task == "regression":
+        parts = []
+        if "r2" in metrics:
+            parts.append(f"Test R2: {metrics['r2']:.4f}")
+        if "rmse" in metrics and "mae" in metrics:
+            parts.append(f"RMSE: €{metrics['rmse']:.2f} | MAE: €{metrics['mae']:.2f}")
+        elif "rmse" in metrics:
+            parts.append(f"RMSE: €{metrics['rmse']:.2f}")
+        return tuple(parts) or ("Metrics recorded after training",)
+    if task == "classification":
+        parts = []
+        if "roc_auc" in metrics:
+            pr = f" | PR-AUC: {metrics['pr_auc']:.4f}" if "pr_auc" in metrics else ""
+            parts.append(f"Test ROC-AUC: {metrics['roc_auc']:.4f}{pr}")
+        if "balanced_accuracy" in metrics and "f1" in metrics:
+            parts.append(f"BalAcc: {metrics['balanced_accuracy']:.2%} | F1: {metrics['f1']:.4f}")
+        if "ece_10bin" in metrics:
+            parts.append(f"ECE: {metrics['ece_10bin']:.4f}")
+        return tuple(parts) or ("Metrics recorded after training",)
+
+    parts = []
+    if "silhouette" in metrics:
+        k_txt = f"k={int(metrics['n_clusters'])}" if "n_clusters" in metrics else ""
+        parts.append(f"{k_txt} | Silhouette: {metrics['silhouette']:.4f}".strip(" |"))
+    if "adr_spread_eur" in metrics:
+        parts.append(f"ADR spread: €{metrics['adr_spread_eur']:.2f}")
+    if "cancel_spread_pp" in metrics:
+        parts.append(f"Cancel spread: {metrics['cancel_spread_pp']:.2f} pp")
+    return tuple(parts) or ("Metrics recorded after training",)
+
+
+selection = load_gui_selection()
+status_map = {(r["task"], r["model_id"]): r["exists"] for r in all_artifact_status()}
+
+cards: list[ChampionCard] = []
+for task in ("regression", "classification", "clustering"):
+    champ_id = selection["champions"][task]
+    spec = get_model_spec(task, champ_id)
+    metrics = get_model_metrics(task, champ_id)
+    ready = status_map.get((task, champ_id), False)
+    disp_count = len(selection["displayed_models"][task])
+    cards.append(
+        ChampionCard(
+            task_label=TASK_HEADERS[task],
+            badge="Ready champion" if ready else "Artifact missing",
+            color="green" if ready else "blue",
+            model=spec.display_name,
+            highlights=(*_build_highlights(task, metrics), f"Enabled in GUI: {disp_count} model(s)"),
+            rationale=spec.description,
+        )
+    )
 
 cols = st.columns(3)
-for col, item in zip(cols, CHAMPIONS, strict=True):
+for col, item in zip(cols, cards, strict=True):
     with col.container(border=True, height="stretch"):
         st.badge(item.badge, icon=":material/verified:", color=item.color)
-        st.subheader(item.task)
+        st.subheader(item.task_label)
         st.markdown(f"**{item.model}**")
         st.markdown("\n".join(f"- {h}" for h in item.highlights))
         st.caption(item.rationale)

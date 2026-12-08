@@ -1,94 +1,145 @@
-"""Live ADR regression predictor page."""
+"""Live ADR regression predictor page backed by selectable registry models."""
 
 from __future__ import annotations
 
 import pandas as pd
 import streamlit as st
 
-from common import booking_input_form, get_cached_model, show_figure
-from hotel_ml.inference import artifact_status, predict_adr
+from common import (
+    TABLES_DIR,
+    booking_input_form,
+    format_model_option,
+    get_cached_model,
+    load_csv_cached,
+    render_train_missing_button,
+    show_figure,
+)
+from hotel_ml.inference import all_artifact_status, predict_adr
+from hotel_ml.registry import get_model_metrics, get_model_spec, load_gui_selection
 
 st.caption(
-    "Predict nightly average daily rate (ADR) using the Hybrid Ridge and XGBoost champion, "
-    "separating multi-year linear pricing trends from non-linear booking effects."
+    "Predict nightly average daily rate (ADR) using any enabled regression model "
+    "and inspect its live decomposition or benchmark comparison."
 )
+
+selection = load_gui_selection()
+champ_id = selection["champions"]["regression"]
+displayed_ids = selection["displayed_models"]["regression"]
+spec_by_id = {s["model_id"]: s for s in all_artifact_status(task="regression")}
 
 form_col, result_col = st.columns([1.35, 1.0], gap="medium")
 
 with form_col:
     booking_df = booking_input_form("adr")
 
-with result_col:
-    status = artifact_status()["regression"]
-    if not status["exists"]:
-        st.warning(
-            "Missing regression artifact (`hybrid_ridge_xgb_model.joblib`). "
-            "Run `python run_pipeline.py --task regression` or open Artifacts and pipeline.",
-            icon=":material/warning:",
-        )
+with result_col.container(border=True):
+    st.markdown("**Model selection and rate forecast**")
+    default_idx = displayed_ids.index(champ_id) if champ_id in displayed_ids else 0
+    chosen_raw = st.selectbox(
+        "Regression model",
+        displayed_ids,
+        index=default_idx,
+        format_func=lambda mid: format_model_option(get_model_spec("regression", mid), champ_id),
+        key="adr_selected_model",
+    )
+    selected_id = chosen_raw if isinstance(chosen_raw, str) else champ_id
+    selected_spec = get_model_spec("regression", selected_id)
+    st.caption(selected_spec.description)
+
+    art_info = spec_by_id.get(selected_id, {})
+    if not art_info.get("exists", False):
+        render_train_missing_button("regression", selected_id, selected_spec.display_name, "train_adr_missing")
     else:
-        model = get_cached_model("regression")
-        pred_adr = predict_adr(booking_df, model=model)
-        lin_part, res_part = model.predict_components(booking_df)
-        lin_val = float(lin_part[0])
-        res_val = float(res_part[0])
+        model = get_cached_model(selected_id, task="regression")
+        pred_adr = predict_adr(booking_df, model_id=selected_id, model=model)
         total_nights = int(booking_df["StaysInWeekendNights"].iloc[0]) + int(
             booking_df["StaysInWeekNights"].iloc[0]
         )
         est_stay_total = pred_adr * total_nights
 
-        with st.container(border=True):
-            st.markdown("**Predicted rate breakdown**")
-            st.metric(
-                "Predicted nightly ADR",
-                f"€{pred_adr:.2f}",
-                delta=f"XGB residual {res_val:+.2f} EUR",
-                delta_color="off",
-                border=True,
-            )
+        metrics = get_model_metrics("regression", selected_id)
+        r2_val = metrics.get("r2")
+        rmse_val = metrics.get("rmse")
+        mae_val = metrics.get("mae")
 
-            m1, m2 = st.columns(2)
-            m1.metric(
-                "Stay total",
-                f"€{est_stay_total:.2f}",
-                delta=f"{total_nights} nights",
-                delta_color="off",
-                border=True,
-                height="stretch",
-            )
-            m2.metric(
-                "Champion test R2",
-                "0.7481",
-                delta="RMSE €20.90",
-                delta_color="off",
-                border=True,
-                height="stretch",
-            )
-
-            decomp_df = pd.DataFrame(
+        if hasattr(model, "predict_components"):
+            lin_part, res_part = model.predict_components(booking_df)
+            lin_val = float(lin_part[0])
+            res_val = float(res_part[0])
+            delta_text = f"XGB residual {res_val:+.2f} EUR"
+            chart_df = pd.DataFrame(
                 {
                     "component": ["Ridge base", "XGB residual", "Final ADR"],
                     "eur": [round(lin_val, 2), round(res_val, 2), round(pred_adr, 2)],
                 }
             )
-            st.echarts_chart(
-                {
-                    "tooltip": {"trigger": "axis", "axisPointer": {"type": "shadow"}},
-                    "grid": {"left": "3%", "right": "5%", "top": 18, "bottom": 26, "containLabel": True},
-                    "dataset": {"source": decomp_df},
-                    "xAxis": {"type": "category", "axisLabel": {"interval": 0}},
-                    "yAxis": {"type": "value", "name": "EUR"},
-                    "series": [
-                        {
-                            "type": "bar",
-                            "name": "ADR component (EUR)",
-                            "encode": {"x": "component", "y": "eur"},
-                        }
-                    ],
-                },
-                height=240,
-                alt=f"ADR decomposition: Ridge trend base {lin_val:.2f} EUR plus XGBoost residual {res_val:+.2f} EUR equals {pred_adr:.2f} EUR",
+            chart_alt = (
+                f"ADR decomposition: Ridge trend base {lin_val:.2f} EUR plus "
+                f"XGBoost residual {res_val:+.2f} EUR equals {pred_adr:.2f} EUR"
             )
+        else:
+            delta_text = selected_spec.model_family
+            splits_df = load_csv_cached(str(TABLES_DIR / "data_quality_split_diagnostics.csv"))
+            test_mean, test_median = pred_adr, pred_adr
+            if splits_df is not None and (splits_df["split"] == "test").any():
+                row = splits_df[splits_df["split"] == "test"].iloc[0]
+                test_mean = float(row["adr_mean"])
+                test_median = float(row["adr_median"])
+            chart_df = pd.DataFrame(
+                {
+                    "component": ["Predicted ADR", "2017 Test mean", "2017 Test median"],
+                    "eur": [round(pred_adr, 2), round(test_mean, 2), round(test_median, 2)],
+                }
+            )
+            chart_alt = (
+                f"Predicted ADR {pred_adr:.2f} EUR compared against 2017 test mean "
+                f"{test_mean:.2f} EUR and median {test_median:.2f} EUR"
+            )
+
+        st.metric(
+            "Predicted nightly ADR",
+            f"€{pred_adr:.2f}",
+            delta=delta_text,
+            delta_color="off",
+            border=True,
+        )
+
+        m1, m2 = st.columns(2)
+        m1.metric(
+            "Stay total",
+            f"€{est_stay_total:.2f}",
+            delta=f"{total_nights} nights",
+            delta_color="off",
+            border=True,
+            height="stretch",
+        )
+        m2.metric(
+            "Model test R2",
+            f"{r2_val:.4f}" if r2_val is not None else "n/a",
+            delta=f"RMSE €{rmse_val:.2f}" if rmse_val is not None else (f"MAE €{mae_val:.2f}" if mae_val is not None else "Chronological test"),
+            delta_color="off",
+            border=True,
+            height="stretch",
+        )
+
+        st.echarts_chart(
+            {
+                "tooltip": {"trigger": "axis", "axisPointer": {"type": "shadow"}},
+                "grid": {"left": "3%", "right": "5%", "top": 18, "bottom": 24, "containLabel": True},
+                "dataset": {"source": chart_df},
+                "xAxis": {"type": "category", "axisLabel": {"interval": 0}},
+                "yAxis": {"type": "value", "name": "EUR"},
+                "series": [
+                    {
+                        "type": "bar",
+                        "name": "ADR (EUR)",
+                        "encode": {"x": "component", "y": "eur"},
+                    }
+                ],
+            },
+            height=240,
+            alt=chart_alt,
+        )
 
 with st.expander("Approved 18-column input preview", icon=":material/table_chart:"):
     st.dataframe(

@@ -1,4 +1,4 @@
-﻿"""Dimensionality reduction (PCA and LDA) analysis utilities."""
+"""Dimensionality reduction (PCA and LDA) analysis utilities."""
 
 from hotel_ml.tasks.dimensionality.analysis import (
     compare_classification_representations,

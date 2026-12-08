@@ -1,4 +1,4 @@
-"""Unsupervised guest segmentation and clustering explorer page."""
+"""Unsupervised guest segmentation and clustering explorer backed by selectable models."""
 
 from __future__ import annotations
 
@@ -11,29 +11,27 @@ from common import (
     TABLES_DIR,
     booking_input_form,
     clean_decision_label,
+    format_model_option,
     get_cached_model,
     load_csv_cached,
+    render_train_missing_button,
     short_run_label,
     show_figure,
 )
 from hotel_ml.config import get_outputs_dir
-from hotel_ml.inference import artifact_status, predict_segment
-from hotel_ml.inference.predictor import GMM_SEGMENT_LABELS, KMEANS_SEGMENT_LABELS
-
-GMM_SHORT_LABELS: dict[int, str] = {
-    0: "C0: Solo / Corp",
-    1: "C1: Leisure",
-    2: "C2: Advance Group",
-}
+from hotel_ml.inference import all_artifact_status, get_segment_label, predict_segment
+from hotel_ml.registry import get_model_metrics, get_model_spec, load_gui_selection
 
 st.caption(
-    "Assign any booking-time profile to unsupervised K-Means (k=6) and GMM (k=3) guest segments "
-    "and inspect post-hoc ADR and cancellation differences."
+    "Assign any booking-time profile to unsupervised guest segments using your chosen clustering "
+    "models and inspect post-hoc ADR and cancellation spreads."
 )
 
+selection = load_gui_selection()
+champ_id = selection["champions"]["clustering"]
+displayed_ids = selection["displayed_models"]["clustering"]
+spec_by_id = {s["model_id"]: s for s in all_artifact_status(task="clustering")}
 out_dir = get_outputs_dir("clustering")
-km_prof = load_csv_cached(str(out_dir / "kmeans_profiles.csv"))
-gmm_prof = load_csv_cached(str(out_dir / "gmm_profiles.csv"))
 
 st.subheader("Live booking segment lookup", icon=":material/hub:")
 form_col, result_col = st.columns([1.35, 1.0], gap="medium")
@@ -41,56 +39,81 @@ form_col, result_col = st.columns([1.35, 1.0], gap="medium")
 with form_col:
     booking_df = booking_input_form("clust")
 
-with result_col:
-    st_map = artifact_status()
-    if st_map["clustering_kmeans"]["exists"] and st_map["clustering_gmm"]["exists"]:
-        km_res = predict_segment(
-            booking_df, method="kmeans", model=get_cached_model("clustering_kmeans")
-        )
-        gmm_res = predict_segment(
-            booking_df, method="gmm", model=get_cached_model("clustering_gmm")
-        )
-        km_id = int(km_res["cluster_id"])
-        gmm_id = int(gmm_res["cluster_id"])
+default_idx = displayed_ids.index(champ_id) if champ_id in displayed_ids else 0
+with result_col.container(border=True):
+    st.markdown("**Active clustering model**")
+    chosen_raw = st.selectbox(
+        "Primary clustering model",
+        displayed_ids,
+        index=default_idx,
+        format_func=lambda mid: format_model_option(get_model_spec("clustering", mid), champ_id),
+        key="clust_primary_model",
+    )
+    primary_id = chosen_raw if isinstance(chosen_raw, str) else champ_id
+    primary_spec = get_model_spec("clustering", primary_id)
+    st.caption(primary_spec.description)
 
+    other_ids = [mid for mid in displayed_ids if mid != primary_id]
+    secondary_options = ["None", *other_ids]
+    default_sec = "gmm" if "gmm" in other_ids else ("kmeans" if "kmeans" in other_ids else "None")
+    sec_raw = st.selectbox(
+        "Secondary comparison model",
+        secondary_options,
+        index=secondary_options.index(default_sec),
+        format_func=lambda mid: "None" if mid == "None" else get_model_spec("clustering", mid).display_name,
+        key="clust_secondary_model",
+    )
+    secondary_id = sec_raw if isinstance(sec_raw, str) and sec_raw != "None" else None
+
+    primary_prof = load_csv_cached(str(out_dir / f"{primary_id}_profiles.csv"))
+
+    if not spec_by_id.get(primary_id, {}).get("exists", False):
+        render_train_missing_button("clustering", primary_id, primary_spec.display_name, "train_clust_primary")
+    else:
+        res_primary = predict_segment(
+            booking_df, model_id=primary_id, model=get_cached_model(primary_id, task="clustering")
+        )
+        cid = int(res_primary["cluster_id"])
+        metrics = get_model_metrics("clustering", primary_id)
+        sil_val = metrics.get("silhouette")
         with st.container(border=True):
-            st.markdown("**Assigned guest segments**")
+            st.caption(
+                f"{primary_spec.display_name}"
+                + (f" · Silhouette {sil_val:.4f}" if sil_val is not None else "")
+            )
+            st.markdown(f"**Cluster {cid}: {res_primary['segment_name']}**")
+            if primary_prof is not None and (primary_prof["cluster"] == cid).any():
+                row = primary_prof.loc[primary_prof["cluster"] == cid].iloc[0]
+                s1, s2, s3 = st.columns(3)
+                s1.caption(f"Hist. ADR: €{row['posthoc_mean_adr']:.2f}")
+                s2.caption(f"Cancel rate: {row['posthoc_cancel_rate']:.1%}")
+                s3.caption(f"Median lead: {row['median_lead_time']:.0f} d")
 
-            with st.container(border=True):
-                st.caption("K-Means granular segment (k=6 · PCA 90%)")
-                st.markdown(f"**Cluster {km_id}: {km_res['segment_name']}**")
-                if km_prof is not None and (km_prof["cluster"] == km_id).any():
-                    row = km_prof.loc[km_prof["cluster"] == km_id].iloc[0]
-                    s1, s2, s3 = st.columns(3)
-                    s1.caption(f"Hist. ADR: €{row['posthoc_mean_adr']:.2f}")
-                    s2.caption(f"Cancel rate: {row['posthoc_cancel_rate']:.1%}")
-                    s3.caption(f"Median lead: {row['median_lead_time']:.0f} d")
+        if "probabilities" in res_primary:
+            conf = float(res_primary["confidence"])
+            badge_color: Literal["green", "blue"] = "green" if conf >= 0.85 else "blue"
+            st.badge(f"{conf:.1%} posterior confidence", icon=":material/verified:", color=badge_color)
 
-            with st.container(border=True):
-                st.caption("GMM macro segment (k=3 · tied covariance)")
-                st.markdown(f"**Cluster {gmm_id}: {gmm_res['segment_name']}**")
-                conf = float(gmm_res["confidence"])
-                badge_color: Literal["green", "blue"] = "green" if conf >= 0.85 else "blue"
-                st.badge(f"{conf:.1%} posterior confidence", icon=":material/verified:", color=badge_color)
-
-            gmm_probs_df = pd.DataFrame(
+            probs_df = pd.DataFrame(
                 {
-                    "segment": [GMM_SHORT_LABELS[i] for i in range(len(gmm_res["probabilities"]))],
-                    "full_name": [GMM_SEGMENT_LABELS[i] for i in range(len(gmm_res["probabilities"]))],
-                    "probability_pct": [round(p * 100.0, 2) for p in gmm_res["probabilities"]],
+                    "segment": [f"Cluster {i}" for i in range(len(res_primary["probabilities"]))],
+                    "full_name": [
+                        get_segment_label(primary_id, i) for i in range(len(res_primary["probabilities"]))
+                    ],
+                    "probability_pct": [round(p * 100.0, 2) for p in res_primary["probabilities"]],
                 }
             )
             st.echarts_chart(
                 {
                     "tooltip": {"trigger": "axis", "axisPointer": {"type": "shadow"}},
                     "grid": {"left": "3%", "right": "8%", "top": 14, "bottom": 20, "containLabel": True},
-                    "dataset": {"source": gmm_probs_df},
+                    "dataset": {"source": probs_df},
                     "xAxis": {"type": "value", "min": 0, "max": 100, "name": "%"},
                     "yAxis": {"type": "category"},
                     "series": [
                         {
                             "type": "bar",
-                            "name": "GMM posterior (%)",
+                            "name": "Posterior (%)",
                             "encode": {
                                 "x": "probability_pct",
                                 "y": "segment",
@@ -99,21 +122,32 @@ with result_col:
                         }
                     ],
                 },
-                height=190,
-                alt=f"GMM posterior probabilities across 3 macro clusters, highest at {gmm_res['confidence']:.1%} for {gmm_res['segment_name']}",
+                height=180,
+                alt=f"Posterior membership probabilities for {primary_spec.display_name}",
             )
-    else:
-        st.info(
-            "Clustering artifacts are missing locally. Run `python run_pipeline.py --task clustering` "
-            "to enable live segment assignment.",
-            icon=":material/info:",
-        )
 
-if km_prof is not None:
-    st.subheader("K-Means (k=6) segment profiles", icon=":material/groups:")
-    km_chart = km_prof.copy()
-    km_chart["cluster_label"] = km_chart["cluster"].map(lambda c: f"Cluster {int(c)}")
-    km_chart["cancel_pct"] = (km_chart["posthoc_cancel_rate"] * 100.0).round(2)
+    if secondary_id is not None:
+        sec_spec = get_model_spec("clustering", secondary_id)
+        if not spec_by_id.get(secondary_id, {}).get("exists", False):
+            render_train_missing_button("clustering", secondary_id, sec_spec.display_name, "train_clust_sec")
+        else:
+            res_sec = predict_segment(
+                booking_df, model_id=secondary_id, model=get_cached_model(secondary_id, task="clustering")
+            )
+            with st.container(border=True):
+                st.caption(f"Comparison · {sec_spec.display_name}")
+                st.markdown(f"**Cluster {int(res_sec['cluster_id'])}: {res_sec['segment_name']}**")
+                if "confidence" in res_sec:
+                    conf_s = float(res_sec["confidence"])
+                    badge_s: Literal["green", "blue"] = "green" if conf_s >= 0.85 else "blue"
+                    st.badge(f"{conf_s:.1%} posterior confidence", icon=":material/verified:", color=badge_s)
+
+# Segment profile charts and table for the selected primary model
+if primary_prof is not None:
+    st.subheader(f"{primary_spec.display_name} segment profiles", icon=":material/groups:")
+    prof_chart = primary_prof.copy()
+    prof_chart["cluster_label"] = prof_chart["cluster"].map(lambda c: f"Cluster {int(c)}")
+    prof_chart["cancel_pct"] = (prof_chart["posthoc_cancel_rate"] * 100.0).round(2)
 
     ch1, ch2 = st.columns(2)
     with ch1.container(border=True):
@@ -122,7 +156,7 @@ if km_prof is not None:
             {
                 "tooltip": {"trigger": "axis", "axisPointer": {"type": "shadow"}},
                 "grid": {"left": "3%", "right": "4%", "top": 18, "bottom": 24, "containLabel": True},
-                "dataset": {"source": km_chart[["cluster_label", "posthoc_mean_adr"]]},
+                "dataset": {"source": prof_chart[["cluster_label", "posthoc_mean_adr"]]},
                 "xAxis": {"type": "category", "axisLabel": {"interval": 0}},
                 "yAxis": {"type": "value", "name": "Mean ADR (€)"},
                 "series": [
@@ -134,7 +168,7 @@ if km_prof is not None:
                 ],
             },
             height=260,
-            alt="Mean post-hoc ADR across 6 K-Means clusters ranging from 87.10 EUR in Cluster 3 to 155.97 EUR in Cluster 2",
+            alt=f"Mean post-hoc ADR by cluster for {primary_spec.display_name}",
         )
     with ch2.container(border=True):
         st.markdown("**Post-hoc cancellation rate by cluster**")
@@ -142,7 +176,7 @@ if km_prof is not None:
             {
                 "tooltip": {"trigger": "axis", "axisPointer": {"type": "shadow"}},
                 "grid": {"left": "3%", "right": "4%", "top": 18, "bottom": 24, "containLabel": True},
-                "dataset": {"source": km_chart[["cluster_label", "cancel_pct"]]},
+                "dataset": {"source": prof_chart[["cluster_label", "cancel_pct"]]},
                 "xAxis": {"type": "category", "axisLabel": {"interval": 0}},
                 "yAxis": {"type": "value", "min": 0, "max": 85, "name": "Cancel rate (%)"},
                 "series": [
@@ -154,70 +188,39 @@ if km_prof is not None:
                 ],
             },
             height=260,
-            alt="Post-hoc cancellation rate across 6 K-Means clusters from 32.34% in Cluster 4 up to 71.00% in Cluster 3",
+            alt=f"Post-hoc cancellation rate by cluster for {primary_spec.display_name}",
         )
 
-    km_disp = km_prof.copy()
-    km_disp.insert(
+    prof_disp = primary_prof.copy()
+    prof_disp.insert(
         1,
         "segment_name",
-        km_disp["cluster"].map(lambda c: KMEANS_SEGMENT_LABELS.get(int(c), f"Segment {int(c)}")),
+        prof_disp["cluster"].map(lambda c: get_segment_label(primary_id, int(c))),
     )
+    col_cfg: dict[str, object] = {
+        "cluster": st.column_config.NumberColumn("Cluster", format="%d", pinned=True),
+        "segment_name": st.column_config.TextColumn("Segment name", width="medium"),
+        "rows": st.column_config.NumberColumn("Rows", format="%,d"),
+        "share": st.column_config.NumberColumn("Share", format="percent"),
+        "median_lead_time": st.column_config.NumberColumn("Median lead", format="%.0f d"),
+        "median_nights": st.column_config.NumberColumn("Median nights", format="%.0f"),
+        "mean_adults": st.column_config.NumberColumn("Mean adults", format="%.2f"),
+        "has_company_rate": st.column_config.NumberColumn("Company rate", format="percent"),
+        "has_kids_rate": st.column_config.NumberColumn("Kids rate", format="percent"),
+        "top_market_segment": "Top market segment",
+        "top_customer_type": "Top customer type",
+        "top_meal": "Top meal",
+        "posthoc_mean_adr": st.column_config.NumberColumn("Mean ADR", format="€%.2f"),
+        "posthoc_median_adr": st.column_config.NumberColumn("Median ADR", format="€%.2f"),
+        "posthoc_cancel_rate": st.column_config.NumberColumn("Cancel rate", format="percent"),
+        "mean_max_prob": st.column_config.NumberColumn("Mean confidence", format="percent"),
+    }
     with st.container(border=True):
         st.dataframe(
-            km_disp,
+            prof_disp,
             hide_index=True,
-            alt="Behavioral summary and post-hoc ADR and cancellation profiles for all 6 K-Means clusters",
-            column_config={
-                "cluster": st.column_config.NumberColumn("Cluster", format="%d", pinned=True),
-                "segment_name": st.column_config.TextColumn("Segment name", width="medium"),
-                "rows": st.column_config.NumberColumn("Rows", format="%,d"),
-                "share": st.column_config.NumberColumn("Share", format="percent"),
-                "median_lead_time": st.column_config.NumberColumn("Median lead", format="%.0f d"),
-                "median_nights": st.column_config.NumberColumn("Median nights", format="%.0f"),
-                "mean_adults": st.column_config.NumberColumn("Mean adults", format="%.2f"),
-                "has_company_rate": st.column_config.NumberColumn("Company rate", format="percent"),
-                "has_kids_rate": st.column_config.NumberColumn("Kids rate", format="percent"),
-                "top_market_segment": "Top market segment",
-                "top_customer_type": "Top customer type",
-                "top_meal": "Top meal",
-                "posthoc_mean_adr": st.column_config.NumberColumn("Mean ADR", format="€%.2f"),
-                "posthoc_median_adr": st.column_config.NumberColumn("Median ADR", format="€%.2f"),
-                "posthoc_cancel_rate": st.column_config.NumberColumn("Cancel rate", format="percent"),
-            },
-        )
-
-if gmm_prof is not None:
-    gmm_disp = gmm_prof.copy()
-    gmm_disp.insert(
-        1,
-        "segment_name",
-        gmm_disp["cluster"].map(lambda c: GMM_SEGMENT_LABELS.get(int(c), f"Segment {int(c)}")),
-    )
-    with st.container(border=True):
-        st.subheader("GMM (k=3) macro segment profiles")
-        st.dataframe(
-            gmm_disp,
-            hide_index=True,
-            alt="Three macro guest segments from tied-covariance GMM with posterior confidence above 90%",
-            column_config={
-                "cluster": st.column_config.NumberColumn("Cluster", format="%d", pinned=True),
-                "segment_name": st.column_config.TextColumn("Macro segment", width="medium"),
-                "rows": st.column_config.NumberColumn("Rows", format="%,d"),
-                "share": st.column_config.NumberColumn("Share", format="percent"),
-                "median_lead_time": st.column_config.NumberColumn("Median lead", format="%.0f d"),
-                "median_nights": st.column_config.NumberColumn("Median nights", format="%.0f"),
-                "mean_adults": st.column_config.NumberColumn("Mean adults", format="%.2f"),
-                "has_company_rate": st.column_config.NumberColumn("Company rate", format="percent"),
-                "has_kids_rate": st.column_config.NumberColumn("Kids rate", format="percent"),
-                "top_market_segment": "Top market segment",
-                "top_customer_type": "Top customer type",
-                "top_meal": "Top meal",
-                "posthoc_mean_adr": st.column_config.NumberColumn("Mean ADR", format="€%.2f"),
-                "posthoc_median_adr": st.column_config.NumberColumn("Median ADR", format="€%.2f"),
-                "posthoc_cancel_rate": st.column_config.NumberColumn("Cancel rate", format="percent"),
-                "mean_max_prob": st.column_config.NumberColumn("Mean confidence", format="percent"),
-            },
+            alt=f"Behavioral and post-hoc profile summary for {primary_spec.display_name}",
+            column_config=col_cfg,
         )
 
 audit_df = load_csv_cached(str(TABLES_DIR / "clustering_winner_audit.csv"))
@@ -231,11 +234,11 @@ if audit_df is not None:
         lambda x: f"{x:.1%}" if pd.notna(x) else "-"
     )
     with st.container(border=True):
-        st.subheader("Clustering champion comparison (PCA 90%, 9 components)")
+        st.subheader("Clustering model comparison audit (PCA 90%, 9 components)")
         st.dataframe(
             disp_audit,
             hide_index=True,
-            alt="Internal cluster validity metrics and post-hoc business spreads across champion clustering models",
+            alt="Internal cluster validity metrics and post-hoc business spreads across clustering algorithms",
             column_config={
                 "model": st.column_config.TextColumn("Model", pinned=True),
                 "n_clusters": st.column_config.NumberColumn("Clusters", format="%d"),
