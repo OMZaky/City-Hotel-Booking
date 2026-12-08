@@ -47,7 +47,7 @@ PRESETS: dict[str, dict[str, Any]] = {
         "customer_type": "Transient",
         "has_company": False,
     },
-    "Corporate short stay": {
+    "Corporate stay": {
         "lead_time": 5,
         "arrival_date": dt.date(2017, 6, 14),
         "weekend_nights": 0,
@@ -114,6 +114,49 @@ _FIELD_KEYS = (
     "has_company",
 )
 
+DECISION_LABELS: dict[str, str] = {
+    "kept_winner": "Winner",
+    "winner": "Winner",
+    "winner_granular": "Winner (granular)",
+    "winner_macro": "Winner (macro)",
+    "kept": "Kept",
+    "baseline": "Baseline",
+    "superseded": "Superseded",
+    "diagnostic": "Diagnostic",
+    "dr_comparison": "DR check",
+    "reverted": "Reverted",
+    "reference_only": "Reference",
+}
+
+
+def clean_decision_label(val: Any) -> str:
+    """Convert raw decision log tokens into clean readable status labels."""
+    if pd.isna(val):
+        return "-"
+    key = str(val).strip()
+    return DECISION_LABELS.get(key, key.replace("_", " ").capitalize())
+
+
+def short_run_label(run_id: str) -> str:
+    """Make iteration log run IDs compact and readable for chart axes."""
+    replacements = [
+        ("Run1_Baseline_", "Baseline "),
+        ("Run1_Tuned_", "Tuned "),
+        ("Run2_Tuned_", "Run2 "),
+        ("Run2_", "Run2 "),
+        ("Run3_", "Run3 "),
+        ("_DropMonth_60dRecency", " (DropMonth 60d)"),
+        ("_DropMonth_60d", " (DropMonth 60d)"),
+        ("_RawTree_Unweighted", " (RawTree)"),
+        ("_SPW1", " (spw=1.0)"),
+        ("_Balanced", " (Balanced)"),
+        ("_ValThr", " (ValThr)"),
+    ]
+    label = str(run_id)
+    for old, new in replacements:
+        label = label.replace(old, new)
+    return label.replace("_", " ")
+
 
 @st.cache_data
 def load_csv_cached(path_str: str) -> pd.DataFrame | None:
@@ -158,7 +201,7 @@ def booking_input_form(key_prefix: str) -> pd.DataFrame:
     """Render booking-time input controls and return a validated 18-column row."""
     preset_key = f"{key_prefix}_preset"
     default_preset = "Leisure couple"
-    if preset_key not in st.session_state:
+    if preset_key not in st.session_state or st.session_state[preset_key] not in PRESETS:
         st.session_state[preset_key] = default_preset
         _apply_preset(key_prefix, default_preset)
     elif f"{key_prefix}_lead_time" not in st.session_state:

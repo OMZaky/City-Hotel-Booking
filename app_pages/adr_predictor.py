@@ -41,25 +41,25 @@ with result_col:
             st.markdown("**Predicted rate breakdown**")
             st.metric(
                 "Predicted nightly ADR",
-                f"{pred_adr:.2f} EUR",
-                delta=f"{res_val:+.2f} EUR XGBoost adjustment",
+                f"€{pred_adr:.2f}",
+                delta=f"XGB residual {res_val:+.2f} EUR",
                 delta_color="off",
                 border=True,
             )
 
             m1, m2 = st.columns(2)
             m1.metric(
-                "Estimated stay total",
-                f"{est_stay_total:.2f} EUR",
+                "Stay total",
+                f"€{est_stay_total:.2f}",
                 delta=f"{total_nights} nights",
                 delta_color="off",
                 border=True,
                 height="stretch",
             )
             m2.metric(
-                "Champion test fit",
-                "R2 0.7481",
-                delta="RMSE 20.90 EUR",
+                "Champion test R2",
+                "0.7481",
+                delta="RMSE €20.90",
                 delta_color="off",
                 border=True,
                 height="stretch",
@@ -67,16 +67,16 @@ with result_col:
 
             decomp_df = pd.DataFrame(
                 {
-                    "component": ["Ridge base", "XGBoost residual", "Predicted ADR"],
+                    "component": ["Ridge base", "XGB residual", "Final ADR"],
                     "eur": [round(lin_val, 2), round(res_val, 2), round(pred_adr, 2)],
                 }
             )
             st.echarts_chart(
                 {
                     "tooltip": {"trigger": "axis", "axisPointer": {"type": "shadow"}},
-                    "grid": {"left": "3%", "right": "5%", "top": 18, "bottom": 24, "containLabel": True},
+                    "grid": {"left": "3%", "right": "5%", "top": 18, "bottom": 26, "containLabel": True},
                     "dataset": {"source": decomp_df},
-                    "xAxis": {"type": "category"},
+                    "xAxis": {"type": "category", "axisLabel": {"interval": 0}},
                     "yAxis": {"type": "value", "name": "EUR"},
                     "series": [
                         {
@@ -112,3 +112,10 @@ with fig_b:
             "Chronological test residual distribution",
             alt="Residual plot showing near-zero centered prediction errors across predicted ADR ranges",
         )
+
+with st.container(border=True):
+    show_figure(
+        "reg_winner_monthly_drift.png",
+        "Monthly ADR drift tracking on 2017 chronological test arrivals",
+        alt="Monthly actual versus Hybrid Ridge plus XGBoost predicted ADR trajectory across 2017 arrival months",
+    )

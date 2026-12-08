@@ -26,6 +26,7 @@ with result_col:
             default="Balanced (spw=1.41)",
             required=True,
             key="clf_model_variant",
+            width="stretch",
         )
         threshold = st.slider(
             "Decision threshold",
@@ -62,42 +63,46 @@ with result_col:
                     "series": [
                         {
                             "type": "gauge",
+                            "center": ["50%", "58%"],
+                            "radius": "92%",
                             "startAngle": 200,
                             "endAngle": -20,
                             "min": 0,
                             "max": 100,
                             "progress": {"show": True, "width": 14},
                             "axisLine": {"lineStyle": {"width": 14}},
-                            "pointer": {"show": True, "length": "58%"},
+                            "pointer": {"show": True, "length": "52%"},
                             "axisTick": {"show": False},
                             "splitLine": {"length": 8},
+                            "title": {"offsetCenter": [0, "26%"], "fontSize": 13},
                             "detail": {
                                 "valueAnimation": True,
                                 "formatter": "{value}%",
                                 "fontSize": 22,
-                                "offsetCenter": [0, "55%"],
+                                "offsetCenter": [0, "56%"],
                             },
                             "data": [{"value": prob_pct, "name": "Cancel probability"}],
                         }
                     ]
                 },
-                height=240,
+                height=250,
                 alt=f"Predicted cancellation probability is {prob_pct:.1f}% ({band}), outcome classified as {res['label']}",
             )
 
             m1, m2 = st.columns(2)
+            outcome_short = "Cancel" if res["prediction"] == 1 else "Not canceled"
             m1.metric(
-                "Predicted outcome",
-                res["label"],
+                "Prediction",
+                outcome_short,
                 delta=f"Cutoff {threshold:.0%}",
                 delta_color="off",
                 border=True,
                 height="stretch",
             )
             m2.metric(
-                "Test ranking",
-                "ROC-AUC 0.7728" if not calibrated else "ROC-AUC 0.7715",
-                delta="PR-AUC 0.6941" if not calibrated else "PR-AUC 0.6927 | ECE 0.0310",
+                "Test ROC-AUC",
+                "0.7728" if not calibrated else "0.7715",
+                delta="PR-AUC 0.6941" if not calibrated else "ECE 0.0310",
                 delta_color="off",
                 border=True,
                 height="stretch",

@@ -12,13 +12,53 @@ st.caption(
     "and excluded post-booking leakage columns."
 )
 
+APPROVED_GROUPS: dict[str, str] = {
+    "LeadTime": "Booking timing",
+    "ArrivalDateYear": "Arrival calendar",
+    "ArrivalDateMonth": "Arrival calendar",
+    "ArrivalDateWeekNumber": "Arrival calendar",
+    "ArrivalDateDayOfMonth": "Arrival calendar",
+    "ArrivalDate": "Arrival calendar",
+    "StaysInWeekendNights": "Stay length",
+    "StaysInWeekNights": "Stay length",
+    "Adults": "Party size",
+    "Children": "Party size",
+    "Babies": "Party size",
+    "Meal": "Product and channel",
+    "MarketSegment": "Product and channel",
+    "DistributionChannel": "Product and channel",
+    "ReservedRoomType": "Product and channel",
+    "Agent": "Product and channel",
+    "CustomerType": "Product and channel",
+    "HasCompany": "Product and channel",
+}
+
+FORBIDDEN_REASONS: dict[str, str] = {
+    "ReservationStatus": "Direct target leak (Canceled / Check-Out outcome)",
+    "ReservationStatusDate": "Post-booking outcome or check-out timestamp",
+    "DepositType": "Often set or updated after booking confirmation",
+    "AssignedRoomType": "Assigned at check-in rather than at reservation time",
+    "BookingChanges": "Post-booking modification counter",
+    "DaysInWaitingList": "Post-booking queue duration",
+    "RequiredCarParkingSpaces": "Typically captured at or near arrival",
+    "TotalOfSpecialRequests": "Accumulated after initial reservation creation",
+    "PreviousCancellations": "Guest history not available for first-time quotes",
+    "PreviousBookingsNotCanceled": "Guest history not available for first-time quotes",
+    "IsRepeatedGuest": "Account-history status unavailable at anonymous quote time",
+    "Country": "Omitted to prevent nationality bias and post-booking ID enrichment",
+}
+
 CHAMPIONS = [
     {
         "task": "Regression (ADR)",
         "badge": "Deployed champion",
         "color": "green",
         "model": "Hybrid Ridge (alpha=200) + XGBoost",
-        "scores": "Test R2 0.7481 | RMSE 20.90 EUR | MAE 15.30 EUR | WAPE 12.71%",
+        "highlights": [
+            "Test R2: 0.7481",
+            "RMSE: €20.90 | MAE: €15.30",
+            "WAPE: 12.71%",
+        ],
         "rationale": "Combines Ridge linear multi-year inflation trend with XGBoost residual adjustments.",
     },
     {
@@ -26,16 +66,24 @@ CHAMPIONS = [
         "badge": "Deployed champion",
         "color": "green",
         "model": "XGBoost Run 2 (Balanced + Calibrated)",
-        "scores": "Test ROC-AUC 0.7728 | PR-AUC 0.6941 | BalAcc 0.7005 | Lift 2.35x",
-        "rationale": "Best chronological ranking and balanced recall without Year leakage; calibrated variant hits ECE 0.0310.",
+        "highlights": [
+            "Test ROC-AUC: 0.7728 | PR-AUC: 0.6941",
+            "Balanced accuracy: 70.05% | Top-10% lift: 2.35x",
+            "Calibrated variant ECE: 0.0310",
+        ],
+        "rationale": "Strong chronological ranking and balanced recall without Year leakage.",
     },
     {
         "task": "Clustering (Segments)",
         "badge": "Dual champions",
         "color": "blue",
-        "model": "K-Means (k=6) + GMM (k=3, tied) on PCA 90%",
-        "scores": "Silhouette 0.2076 / 0.2087 | 68.87 EUR ADR spread | 39.21 pp cancel spread",
-        "rationale": "Separates high-risk advance groups from stable short-notice corporate bookings strictly unsupervised.",
+        "model": "K-Means (k=6) + GMM (k=3, tied)",
+        "highlights": [
+            "PCA 90% (9 components): Sil 0.2076 / 0.2087",
+            "ADR spread: €68.87 across K-Means segments",
+            "Cancel spread: 39.21 pp across GMM macro groups",
+        ],
+        "rationale": "Separates high-risk advance groups from stable corporate bookings unsupervised.",
     },
 ]
 
@@ -45,8 +93,8 @@ for col, item in zip(cols, CHAMPIONS):
         st.badge(item["badge"], icon=":material/verified:", color=item["color"])
         st.subheader(item["task"])
         st.markdown(f"**{item['model']}**")
-        st.caption(item["scores"])
-        st.write(item["rationale"])
+        st.markdown("\n".join(f"- {h}" for h in item["highlights"]))
+        st.caption(item["rationale"])
 
 st.space("small")
 
@@ -57,17 +105,42 @@ with st.container(border=True):
         "post-booking confirmation, deposit, and stay outcome columns are blocked at schema validation."
     )
 
-    schema_df = pd.DataFrame(
-        {
-            "Approved booking-time inputs (18)": pd.Series(list(APPROVED_INPUT_COLUMNS), dtype="string"),
-            "Excluded post-booking / leakage columns": pd.Series(list(FORBIDDEN_COLUMNS), dtype="string"),
-        }
+    approved_df = pd.DataFrame(
+        [
+            {"Column": col, "Feature group": APPROVED_GROUPS.get(col, "Booking attribute")}
+            for col in APPROVED_INPUT_COLUMNS
+        ]
     )
-    st.dataframe(
-        schema_df,
-        hide_index=True,
-        alt="Side-by-side schema table of the 18 approved booking-time input columns and excluded post-booking leakage columns",
+    forbidden_df = pd.DataFrame(
+        [
+            {"Column": col, "Why excluded": FORBIDDEN_REASONS.get(col, "Post-booking leakage field")}
+            for col in FORBIDDEN_COLUMNS
+        ]
     )
+
+    c_app, c_forb = st.columns(2)
+    with c_app:
+        st.markdown(f"**Approved booking-time inputs ({len(approved_df)})**")
+        st.dataframe(
+            approved_df,
+            hide_index=True,
+            alt="List of all 18 approved booking-time input columns and their feature groups",
+            column_config={
+                "Column": st.column_config.TextColumn("Column", pinned=True),
+                "Feature group": "Feature group",
+            },
+        )
+    with c_forb:
+        st.markdown(f"**Excluded post-booking / leakage columns ({len(forbidden_df)})**")
+        st.dataframe(
+            forbidden_df,
+            hide_index=True,
+            alt="List of all 12 excluded post-booking leakage columns and why each is blocked",
+            column_config={
+                "Column": st.column_config.TextColumn("Column", pinned=True),
+                "Why excluded": st.column_config.TextColumn("Why excluded", width="large"),
+            },
+        )
 
     st.markdown(
         "**Verified integrity guards**\n"
