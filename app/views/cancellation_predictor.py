@@ -1,27 +1,12 @@
-"""Live cancellation risk classification predictor backed by registered models."""
-
-from __future__ import annotations
+"""Live cancellation risk predictor page."""
 
 import streamlit as st
 
-from common import (
-    booking_input_form,
-    format_model_option,
-    get_cached_model,
-    show_figure,
-)
-from hotel_ml.inference import artifact_status, predict_cancellation
-from hotel_ml.registry import get_champion, get_model, get_model_metrics, get_models
+from common import booking_input_form, select_model, show_figure
+from hotel_ml.inference import predict_cancellation
+from hotel_ml.registry import get_model_metrics
 
-st.caption(
-    "Estimate booking cancellation probability using any registered classifier and an adjustable "
-    "decision threshold."
-)
-
-specs = get_models("classification")
-model_ids = [s.model_id for s in specs]
-champ_id = get_champion("classification").model_id
-spec_by_id = {s["model_id"]: s for s in artifact_status("classification")}
+st.caption("Estimate booking cancellation risk using any registered classifier and an adjustable cutoff.")
 
 form_col, result_col = st.columns([1.35, 1.0], gap="medium")
 
@@ -30,36 +15,11 @@ with form_col:
 
 with result_col.container(border=True):
     st.markdown("**Scoring settings and risk forecast**")
-    default_idx = model_ids.index(champ_id) if champ_id in model_ids else 0
-    chosen_raw = st.selectbox(
-        "Classification model",
-        model_ids,
-        index=default_idx,
-        format_func=lambda mid: format_model_option(get_model("classification", mid)),
-        key="clf_selected_model",
-    )
-    selected_id = chosen_raw if isinstance(chosen_raw, str) else champ_id
-    selected_spec = get_model("classification", selected_id)
-    st.caption(selected_spec.description)
+    spec, model = select_model("classification", "Classification model", key="clf_selected_model")
+    threshold = st.slider("Decision threshold", 0.20, 0.80, 0.50, 0.01, key="clf_threshold")
 
-    threshold = st.slider(
-        "Decision threshold",
-        min_value=0.20,
-        max_value=0.80,
-        value=0.50,
-        step=0.01,
-        key="clf_threshold",
-    )
-
-    if not spec_by_id.get(selected_id, {}).get("exists", False):
-        st.warning(
-            f"Missing artifact for `{selected_spec.display_name}`. "
-            f"Run `python run_pipeline.py --task classification --models {selected_id}` or open Artifacts and pipeline.",
-            icon=":material/warning:",
-        )
-    else:
-        model = get_cached_model("classification", selected_id)
-        res = predict_cancellation(booking_df, threshold=threshold, model_id=selected_id, model=model)
+    if model is not None:
+        res = predict_cancellation(booking_df, threshold=threshold, model_id=spec.model_id, model=model)
         prob_pct = round(res["probability"] * 100.0, 1)
 
         band = res["risk_band"]
@@ -98,29 +58,28 @@ with result_col.container(border=True):
                 ]
             },
             height=250,
-            alt=f"Predicted cancellation probability is {prob_pct:.1f}% ({band}), outcome classified as {res['label']}",
+            alt=f"Predicted cancellation probability is {prob_pct:.1f}% ({band}), classified as {res['label']}",
         )
 
-        metrics = get_model_metrics("classification", selected_id)
+        metrics = get_model_metrics("classification", spec.model_id)
         roc_val = metrics.get("roc_auc")
         pr_val = metrics.get("pr_auc")
         ece_val = metrics.get("ece_10bin")
         bal_acc = metrics.get("balanced_accuracy")
 
-        if ece_val is not None and selected_id == "xgboost_calibrated":
+        if ece_val is not None and spec.model_id == "xgboost_calibrated":
             sub_delta = f"ECE {ece_val:.4f}"
         elif pr_val is not None:
             sub_delta = f"PR-AUC {pr_val:.4f}"
         elif bal_acc is not None:
             sub_delta = f"BalAcc {bal_acc:.1%}"
         else:
-            sub_delta = selected_spec.model_family
+            sub_delta = spec.model_family
 
         m1, m2 = st.columns(2)
-        outcome_short = "Cancel" if res["prediction"] == 1 else "Not canceled"
         m1.metric(
             "Prediction",
-            outcome_short,
+            "Cancel" if res["prediction"] == 1 else "Not canceled",
             delta=f"Cutoff {threshold:.0%}",
             delta_color="off",
             border=True,
@@ -136,22 +95,18 @@ with result_col.container(border=True):
         )
 
 with st.expander("Approved 18-column input preview", icon=":material/table_chart:"):
-    st.dataframe(
-        booking_df,
-        hide_index=True,
-        alt="Validated 18-column booking feature row passed into the cancellation classifier",
-    )
+    st.dataframe(booking_df, hide_index=True, alt="Validated 18-column booking feature row")
 
 fig_a, fig_b = st.columns(2)
 with fig_a.container(border=True, height="stretch"):
     show_figure(
         "clf_xgb_confusion_matrix.png",
         "Test confusion matrix (Balanced XGBoost)",
-        alt="Confusion matrix on 13,321 chronological test bookings showing balanced recall and precision",
+        alt="Confusion matrix on 13,321 chronological test bookings",
     )
 with fig_b.container(border=True, height="stretch"):
     show_figure(
         "clf_xgb_roc_pr.png",
         "Test ROC and precision-recall curves",
-        alt="ROC curve and Precision-Recall curve evaluated on 2017 chronological test bookings",
+        alt="ROC and Precision-Recall curves on 2017 chronological test bookings",
     )

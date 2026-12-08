@@ -1,7 +1,5 @@
 """Overview and exploratory data analysis page."""
 
-from __future__ import annotations
-
 import streamlit as st
 
 from common import TABLES_DIR, load_csv_cached, load_json_cached, show_figure
@@ -14,10 +12,7 @@ SPLIT_LABELS = {
     "test": "Test",
 }
 
-st.caption(
-    "Chronological, leakage-free ML pipeline for City Hotel (H2) ADR regression, "
-    "cancellation classification, and unsupervised guest segmentation."
-)
+st.caption("Chronological dataset scope, split checks, and training-only exploratory plots for City Hotel (H2).")
 
 audit_summary = load_json_cached(str(TABLES_DIR / "data_quality_audit_summary.json")) or {}
 clean_audit = audit_summary.get("cleaning_audit", {})
@@ -68,13 +63,11 @@ if splits_df is not None:
     display_splits["split"] = display_splits["split"].map(lambda s: SPLIT_LABELS.get(str(s), str(s)))
     with st.container(border=True):
         st.subheader("Chronological splits and feature drift", icon=":material/date_range:")
-        st.caption(
-            "Strict booking-date boundaries prevent any overlap between training and test periods."
-        )
+        st.caption("Booking-date cutoffs prevent overlap between training and test periods.")
         st.dataframe(
             display_splits,
             hide_index=True,
-            alt="Row counts, booking dates, arrival windows, cancellation rates, and ADR stats across chronological splits",
+            alt="Row counts, dates, cancellation rates, and ADR stats across chronological splits",
             column_config={
                 "split": st.column_config.TextColumn("Split", pinned=True),
                 "rows": st.column_config.NumberColumn("Rows", format="%,d"),
@@ -101,18 +94,18 @@ with col_a.container(border=True, height="stretch"):
     show_figure(
         "eda_train_overview.png",
         "Training-only ADR and cancellation distributions across segments",
-        alt="ADR distribution and cancellation rates segmented by customer and market attributes in the training split",
+        alt="ADR distribution and cancellation rates by segment in the training split",
     )
 with col_b.container(border=True, height="stretch"):
     show_figure(
         "eda_train_correlations.png",
         "Training-only numeric feature correlations",
-        alt="Correlation heatmap of numeric booking features showing lead time and stay counts against ADR and cancellations",
+        alt="Correlation heatmap of numeric booking features against ADR and cancellations",
     )
 
 with st.container(border=True):
     show_figure(
         "split_censoring_and_drift.png",
         "Booking-date split censoring and seasonal arrival drift",
-        alt="Booking volume and ADR inflation progression from 2015 through 2017 across train, validation, and test splits",
+        alt="Booking volume and ADR trend from 2015 through 2017 across splits",
     )

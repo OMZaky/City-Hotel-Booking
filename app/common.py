@@ -1,6 +1,4 @@
-"""Shared data loaders, booking presets, and UI helpers for Streamlit pages."""
-
-from __future__ import annotations
+"""Shared data loaders, presets, input form, and UI helpers."""
 
 import datetime as dt
 import json
@@ -11,8 +9,8 @@ import pandas as pd
 import streamlit as st
 
 from hotel_ml.config import get_figures_dir, get_tables_dir
-from hotel_ml.inference import build_booking_row, load_model
-from hotel_ml.registry import ModelSpec
+from hotel_ml.inference import artifact_status, build_booking_row, load_model
+from hotel_ml.registry import ModelSpec, get_champion, get_model, get_models
 
 TABLES_DIR = get_tables_dir()
 FIGURES_DIR = get_figures_dir()
@@ -99,24 +97,7 @@ PRESETS: dict[str, dict[str, Any]] = {
     },
 }
 
-_FIELD_KEYS = (
-    "lead_time",
-    "arrival_date",
-    "weekend_nights",
-    "week_nights",
-    "adults",
-    "children",
-    "babies",
-    "meal",
-    "market_segment",
-    "distribution_channel",
-    "room_type",
-    "agent",
-    "customer_type",
-    "has_company",
-)
-
-DECISION_LABELS: dict[str, str] = {
+DECISION_LABELS = {
     "kept_winner": "Winner",
     "winner": "Winner",
     "winner_granular": "Winner (granular)",
@@ -132,7 +113,7 @@ DECISION_LABELS: dict[str, str] = {
 
 
 def clean_decision_label(val: Any) -> str:
-    """Convert raw decision log tokens into clean readable status labels."""
+    """Turn internal log decision tokens into readable labels."""
     if pd.isna(val):
         return "-"
     key = str(val).strip()
@@ -140,7 +121,7 @@ def clean_decision_label(val: Any) -> str:
 
 
 def short_run_label(run_id: str) -> str:
-    """Make iteration log run IDs compact and readable for chart axes."""
+    """Shorten run IDs so they fit cleanly on chart axes."""
     replacements = [
         ("Run1_Baseline_", "Baseline "),
         ("Run1_Tuned_", "Tuned "),
@@ -161,32 +142,140 @@ def short_run_label(run_id: str) -> str:
 
 
 def format_model_option(spec: ModelSpec) -> str:
-    """Format a model label for selectboxes, tagging the champion."""
+    """Format model dropdown labels with a champion tag."""
     return f"{spec.display_name} [Champion]" if spec.is_champion else spec.display_name
 
 
 @st.cache_data
 def load_csv_cached(path_str: str) -> pd.DataFrame | None:
-    """Read a CSV file if it exists on disk."""
+    """Load a CSV if it exists."""
     path = Path(path_str)
     return pd.read_csv(path) if path.exists() else None
 
 
 @st.cache_data
 def load_json_cached(path_str: str) -> dict[str, Any] | None:
-    """Read a JSON dictionary if it exists on disk."""
+    """Load a JSON dict if it exists."""
     path = Path(path_str)
     return json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
 
 
 @st.cache_resource
 def get_cached_model(task: str, model_id: str) -> Any:
-    """Load and cache a trained joblib model artifact."""
+    """Load and cache a saved joblib model."""
     return load_model(task, model_id)
 
 
+def select_model(task: str, label: str, key: str) -> tuple[ModelSpec, Any | None]:
+    """Render model selector, check artifact readiness, and load the cached model."""
+    specs = get_models(task)
+    model_ids = [s.model_id for s in specs]
+    champ_id = get_champion(task).model_id
+    ready_by_id = {r["model_id"]: r["exists"] for r in artifact_status(task)}
+
+    default_idx = model_ids.index(champ_id) if champ_id in model_ids else 0
+    selected_id = st.selectbox(
+        label,
+        model_ids,
+        index=default_idx,
+        format_func=lambda mid: format_model_option(get_model(task, mid)),
+        key=key,
+    )
+    if not isinstance(selected_id, str):
+        selected_id = champ_id
+
+    spec = get_model(task, selected_id)
+    st.caption(spec.description)
+
+    if not ready_by_id.get(selected_id, False):
+        st.warning(
+            f"Missing artifact for `{spec.display_name}`. "
+            f"Run `python run_pipeline.py --task {task} --models {selected_id}` or open Artifacts and pipeline.",
+            icon=":material/warning:",
+        )
+        return spec, None
+
+    return spec, get_cached_model(task, selected_id)
+
+
+def bar_chart(
+    df: pd.DataFrame,
+    x: str,
+    y: str,
+    *,
+    horizontal: bool = False,
+    x_name: str | None = None,
+    y_name: str | None = None,
+    x_range: tuple[float, float] | None = None,
+    y_range: tuple[float, float] | None = None,
+    tooltip: list[str] | None = None,
+    height: int = 250,
+    alt: str = "",
+) -> None:
+    """Render a simple ECharts bar chart from a DataFrame."""
+    x_axis: dict[str, Any] = {"type": "value" if horizontal else "category"}
+    y_axis: dict[str, Any] = {"type": "category" if horizontal else "value"}
+
+    if x_name:
+        x_axis["name"] = x_name
+    if y_name:
+        y_axis["name"] = y_name
+    if x_range:
+        x_axis["min"], x_axis["max"] = x_range
+    if y_range:
+        y_axis["min"], y_axis["max"] = y_range
+    if horizontal:
+        y_axis["axisLabel"] = {"width": 195, "overflow": "truncate"}
+    else:
+        x_axis["axisLabel"] = {"interval": 0}
+
+    encode: dict[str, Any] = {"x": x, "y": y}
+    if tooltip:
+        encode["tooltip"] = tooltip
+
+    st.echarts_chart(
+        {
+            "tooltip": {"trigger": "axis", "axisPointer": {"type": "shadow"}},
+            "grid": {"left": "3%", "right": "6%", "top": 18, "bottom": 24, "containLabel": True},
+            "dataset": {"source": df},
+            "xAxis": x_axis,
+            "yAxis": y_axis,
+            "series": [{"type": "bar", "name": x_name or y_name or y, "encode": encode}],
+        },
+        height=height,
+        alt=alt,
+    )
+
+
+def show_clustering_audit(audit_df: pd.DataFrame, alt: str) -> None:
+    """Format and display the clustering winner comparison table."""
+    disp = audit_df.copy()
+    for col in ("mean_max_prob", "share_ge_090"):
+        disp[col] = disp[col].map(lambda v: f"{v:.1%}" if pd.notna(v) else "-")
+
+    st.dataframe(
+        disp,
+        hide_index=True,
+        alt=alt,
+        column_config={
+            "model": st.column_config.TextColumn("Model", pinned=True),
+            "n_clusters": st.column_config.NumberColumn("k", format="%d"),
+            "min_cluster_share": st.column_config.NumberColumn("Min share", format="percent"),
+            "silhouette": st.column_config.NumberColumn("Silhouette", format="%.4f"),
+            "davies_bouldin": st.column_config.NumberColumn("Davies-Bouldin", format="%.4f"),
+            "calinski_harabasz": st.column_config.NumberColumn("Calinski-Harabasz", format="%,.1f"),
+            "adr_spread_eur": st.column_config.NumberColumn("ADR spread", format="€%.2f"),
+            "cancel_spread_pp": st.column_config.NumberColumn("Cancel spread", format="%.2f pp"),
+            "ari_vs_kmeans": st.column_config.NumberColumn("ARI vs KMeans", format="%.4f"),
+            "ari_vs_gmm": st.column_config.NumberColumn("ARI vs GMM", format="%.4f"),
+            "mean_max_prob": "Mean confidence",
+            "share_ge_090": "Share >= 90%",
+        },
+    )
+
+
 def show_figure(filename: str, caption: str, alt: str) -> None:
-    """Display a generated report figure with explicit alt text."""
+    """Show a generated figure image or a short note if missing."""
     path = FIGURES_DIR / filename
     if path.exists():
         st.image(str(path), caption=caption, alt=alt, width="stretch")
@@ -198,21 +287,18 @@ def show_figure(filename: str, caption: str, alt: str) -> None:
 
 
 def _apply_preset(key_prefix: str, preset_name: str) -> None:
-    """Copy a preset's fields into session state under key_prefix."""
-    values = PRESETS[preset_name]
-    for field in _FIELD_KEYS:
-        st.session_state[f"{key_prefix}_{field}"] = values[field]
+    for field, val in PRESETS[preset_name].items():
+        st.session_state[f"{key_prefix}_{field}"] = val
 
 
 def _on_preset_change(key_prefix: str) -> None:
-    """Update form widget state when the user picks a different preset."""
     selected = st.session_state.get(f"{key_prefix}_preset")
     if selected in PRESETS:
         _apply_preset(key_prefix, selected)
 
 
 def booking_input_form(key_prefix: str) -> pd.DataFrame:
-    """Render booking-time input controls and return a validated 18-column row."""
+    """Render the booking-time input form and return a validated 18-column row."""
     preset_key = f"{key_prefix}_preset"
     default_preset = "Leisure couple"
     if preset_key not in st.session_state or st.session_state[preset_key] not in PRESETS:
@@ -237,109 +323,34 @@ def booking_input_form(key_prefix: str) -> pd.DataFrame:
 
         col1, col2 = st.columns(2)
         with col1:
-            lead_time_raw = st.number_input(
-                "Lead time (days)",
-                min_value=0,
-                max_value=800,
-                key=f"{key_prefix}_lead_time",
-            )
-            arrival_date_raw = st.date_input(
-                "Arrival date",
-                key=f"{key_prefix}_arrival_date",
-            )
-            weekend_nights_raw = st.number_input(
-                "Weekend nights",
-                min_value=0,
-                max_value=30,
-                key=f"{key_prefix}_weekend_nights",
-            )
-            week_nights_raw = st.number_input(
-                "Week nights",
-                min_value=0,
-                max_value=60,
-                key=f"{key_prefix}_week_nights",
-            )
-            adults_raw = st.number_input(
-                "Adults",
-                min_value=1,
-                max_value=10,
-                key=f"{key_prefix}_adults",
-            )
-            children_raw = st.number_input(
-                "Children",
-                min_value=0,
-                max_value=10,
-                key=f"{key_prefix}_children",
-            )
-            babies_raw = st.number_input(
-                "Babies",
-                min_value=0,
-                max_value=10,
-                key=f"{key_prefix}_babies",
-            )
+            lead_time_raw = st.number_input("Lead time (days)", 0, 800, key=f"{key_prefix}_lead_time")
+            arrival_raw = st.date_input("Arrival date", key=f"{key_prefix}_arrival_date")
+            weekend_raw = st.number_input("Weekend nights", 0, 30, key=f"{key_prefix}_weekend_nights")
+            week_raw = st.number_input("Week nights", 0, 60, key=f"{key_prefix}_week_nights")
+            adults_raw = st.number_input("Adults", 1, 10, key=f"{key_prefix}_adults")
+            children_raw = st.number_input("Children", 0, 10, key=f"{key_prefix}_children")
+            babies_raw = st.number_input("Babies", 0, 10, key=f"{key_prefix}_babies")
 
         with col2:
-            meal_raw = st.selectbox(
-                "Meal plan",
-                MEAL_OPTIONS,
-                key=f"{key_prefix}_meal",
-            )
-            segment_raw = st.selectbox(
-                "Market segment",
-                SEGMENT_OPTIONS,
-                key=f"{key_prefix}_market_segment",
-            )
-            channel_raw = st.selectbox(
-                "Distribution channel",
-                CHANNEL_OPTIONS,
-                key=f"{key_prefix}_distribution_channel",
-            )
-            room_raw = st.selectbox(
-                "Reserved room type",
-                ROOM_OPTIONS,
-                key=f"{key_prefix}_room_type",
-            )
-            agent_raw = st.text_input(
-                "Agent ID (or 'no agent')",
-                key=f"{key_prefix}_agent",
-            )
-            customer_raw = st.selectbox(
-                "Customer type",
-                CUSTOMER_OPTIONS,
-                key=f"{key_prefix}_customer_type",
-            )
+            meal = st.selectbox("Meal plan", MEAL_OPTIONS, key=f"{key_prefix}_meal")
+            segment = st.selectbox("Market segment", SEGMENT_OPTIONS, key=f"{key_prefix}_market_segment")
+            channel = st.selectbox("Distribution channel", CHANNEL_OPTIONS, key=f"{key_prefix}_distribution_channel")
+            room = st.selectbox("Reserved room type", ROOM_OPTIONS, key=f"{key_prefix}_room_type")
+            agent = st.text_input("Agent ID (or 'no agent')", key=f"{key_prefix}_agent")
+            customer = st.selectbox("Customer type", CUSTOMER_OPTIONS, key=f"{key_prefix}_customer_type")
             st.space("small")
-            has_company = st.toggle(
-                "Company booking",
-                key=f"{key_prefix}_has_company",
-            )
+            has_company = st.toggle("Company booking", key=f"{key_prefix}_has_company")
 
-        fallback = PRESETS[default_preset]
-        lead_time = int(lead_time_raw) if lead_time_raw is not None else int(fallback["lead_time"])
-        if isinstance(arrival_date_raw, dt.datetime):
-            arrival_date = arrival_date_raw.date()
-        elif isinstance(arrival_date_raw, dt.date):
-            arrival_date = arrival_date_raw
+        if isinstance(arrival_raw, dt.datetime):
+            arrival_date = arrival_raw.date()
+        elif isinstance(arrival_raw, dt.date):
+            arrival_date = arrival_raw
         else:
-            arrival_date = fallback["arrival_date"]
-        weekend_nights = (
-            int(weekend_nights_raw) if weekend_nights_raw is not None else int(fallback["weekend_nights"])
-        )
-        week_nights = int(week_nights_raw) if week_nights_raw is not None else int(fallback["week_nights"])
-        adults = int(adults_raw) if adults_raw is not None else int(fallback["adults"])
-        children = float(children_raw) if children_raw is not None else float(fallback["children"])
-        babies = int(babies_raw) if babies_raw is not None else int(fallback["babies"])
-        meal = str(meal_raw) if meal_raw is not None else str(fallback["meal"])
-        market_segment = str(segment_raw) if segment_raw is not None else str(fallback["market_segment"])
-        distribution_channel = (
-            str(channel_raw) if channel_raw is not None else str(fallback["distribution_channel"])
-        )
-        room_type = str(room_raw) if room_raw is not None else str(fallback["room_type"])
-        agent = agent_raw if agent_raw is not None else str(fallback["agent"])
-        customer_type = str(customer_raw) if customer_raw is not None else str(fallback["customer_type"])
+            arrival_date = PRESETS[default_preset]["arrival_date"]
 
-        total_nights = weekend_nights + week_nights
-        if total_nights < 1:
+        weekend_nights = int(weekend_raw or 0)
+        week_nights = int(week_raw or 0)
+        if weekend_nights + week_nights < 1:
             st.warning(
                 "Total reserved nights must be at least 1; adjusted week nights to 1.",
                 icon=":material/warning:",
@@ -347,18 +358,18 @@ def booking_input_form(key_prefix: str) -> pd.DataFrame:
             week_nights = 1
 
     return build_booking_row(
-        lead_time=lead_time,
+        lead_time=int(lead_time_raw or 0),
         arrival_date=arrival_date,
         stays_in_weekend_nights=weekend_nights,
         stays_in_week_nights=week_nights,
-        adults=adults,
-        children=children,
-        babies=babies,
-        meal=meal,
-        market_segment=market_segment,
-        distribution_channel=distribution_channel,
-        reserved_room_type=room_type,
-        agent=agent,
-        customer_type=customer_type,
+        adults=int(adults_raw or 1),
+        children=float(children_raw or 0),
+        babies=int(babies_raw or 0),
+        meal=str(meal or "BB"),
+        market_segment=str(segment or "Online TA"),
+        distribution_channel=str(channel or "TA/TO"),
+        reserved_room_type=str(room or "A"),
+        agent=agent if agent is not None else "no agent",
+        customer_type=str(customer or "Transient"),
         has_company=int(bool(has_company)),
     )

@@ -1,6 +1,4 @@
-"""Artifact inventory and reproducible local training runner."""
-
-from __future__ import annotations
+"""Artifact inventory and local training runner."""
 
 from pathlib import Path
 
@@ -13,8 +11,8 @@ from hotel_ml.inference import artifact_status
 from hotel_ml.pipeline import run_all
 
 st.caption(
-    "Inspect saved .joblib models from `MODEL_REGISTRY` and rebuild selected or all models locally. "
-    "To add, remove, or change a champion, edit `MODEL_REGISTRY` in `src/hotel_ml/registry.py`."
+    "Check saved .joblib models and retrain locally. Edit `MODEL_REGISTRY` in "
+    "`src/hotel_ml/registry.py` to add, remove, or swap a champion."
 )
 
 records = artifact_status()
@@ -69,14 +67,12 @@ for r in records:
         }
     )
 
-status_df = pd.DataFrame(rows)
-
 with st.container(border=True):
     st.subheader("Registered artifact inventory", icon=":material/layers:")
     st.dataframe(
-        status_df,
+        pd.DataFrame(rows),
         hide_index=True,
-        alt="Inventory of registered models showing champion status, disk readiness, file sizes, and timestamps",
+        alt="Inventory of registered models with champion status, readiness, file sizes, and timestamps",
         column_config={
             "display_name": st.column_config.TextColumn("Model", width="medium", pinned=True),
             "task": "Task",
@@ -91,55 +87,42 @@ with st.container(border=True):
 
 with st.container(border=True):
     st.subheader("Train models locally", icon=":material/play_arrow:")
-    st.caption(
-        "Fit any selected models strictly on chronological splits, export .joblib files, "
-        "record test metrics, and refresh caches."
-    )
+    st.caption("Fit selected models on chronological splits and refresh Streamlit caches.")
 
     spec_map = {f"{r['task']}:{r['model_id']}": r for r in records}
-    all_keys = list(spec_map.keys())
     default_selected = [f"{r['task']}:{r['model_id']}" for r in records if r["is_champion"]]
     train_keys = st.multiselect(
         "Models to train",
-        all_keys,
+        list(spec_map.keys()),
         default=default_selected,
         format_func=lambda k: f"{spec_map[k]['task'].capitalize()} · {spec_map[k]['display_name']}",
         key="train_model_multiselect",
     )
 
-    run_mode: str | None = None
+    run_mode = None
     with st.container(horizontal=True):
         if st.button("Train selected", icon=":material/play_arrow:", key="train_sel_btn"):
             run_mode = "selected"
         if st.button("Train champions", icon=":material/verified:", key="train_champ_btn"):
             run_mode = "champions"
-        if st.button(
-            "Train all registered models",
-            type="primary",
-            icon=":material/refresh:",
-            key="train_all_btn",
-        ):
+        if st.button("Train all registered models", type="primary", icon=":material/refresh:", key="train_all_btn"):
             run_mode = "all"
 
-if run_mode is not None:
+if run_mode == "selected" and not train_keys:
+    st.warning("Pick at least one model to train.", icon=":material/warning:")
+elif run_mode is not None:
     if run_mode == "selected":
-        if not train_keys:
-            st.warning("Pick at least one model to train.", icon=":material/warning:")
-        else:
-            task_map: dict[str, list[str]] = {}
-            for k in train_keys:
-                t_name, m_id = k.split(":", 1)
-                task_map.setdefault(t_name, []).append(m_id)
-            with st.spinner("Training selected models..."):
-                summary = run_all(tuple(task_map.keys()), models=task_map)
-            st.cache_resource.clear()
-            st.cache_data.clear()
-            st.success("Training finished and Streamlit caches cleared.", icon=":material/check_circle:")
-            st.json(summary)
+        task_map: dict[str, list[str]] = {}
+        for k in train_keys:
+            t_name, m_id = k.split(":", 1)
+            task_map.setdefault(t_name, []).append(m_id)
+        with st.spinner("Training selected models..."):
+            summary = run_all(tuple(task_map.keys()), models=task_map)
     else:
         with st.spinner(f"Training {run_mode} models across all tasks..."):
             summary = run_all(("regression", "classification", "clustering"), models=run_mode)
-        st.cache_resource.clear()
-        st.cache_data.clear()
-        st.success("Training finished and Streamlit caches cleared.", icon=":material/check_circle:")
-        st.json(summary)
+
+    st.cache_resource.clear()
+    st.cache_data.clear()
+    st.success("Training finished and Streamlit caches cleared.", icon=":material/check_circle:")
+    st.json(summary)

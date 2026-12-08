@@ -1,23 +1,20 @@
-"""Model comparison and dimensionality reduction synthesis page."""
-
-from __future__ import annotations
+"""Model comparison across regression, classification, clustering, and PCA/LDA."""
 
 import pandas as pd
 import streamlit as st
 
 from common import (
     TABLES_DIR,
+    bar_chart,
     clean_decision_label,
     load_csv_cached,
     short_run_label,
+    show_clustering_audit,
     show_figure,
 )
 from hotel_ml.registry import get_champion, get_models
 
-st.caption(
-    "Filter and compare chronological model runs across regression, classification, "
-    "unsupervised clustering, and PCA versus LDA dimensionality reduction."
-)
+st.caption("Compare chronological runs across regression, classification, clustering, and PCA versus LDA.")
 
 view = st.segmented_control(
     "Evaluation view",
@@ -26,13 +23,20 @@ view = st.segmented_control(
     required=True,
     key="comparison_view",
 )
-active_view = view if isinstance(view, str) else "Regression (ADR)"
+active_view = view or "Regression (ADR)"
 
 
 def _default_families(task: str, available: list[str]) -> list[str]:
     reg_fams = {s.model_family for s in get_models(task)}
     matched = [f for f in available if f in reg_fams]
-    return matched if matched else available
+    return matched or available
+
+
+def _status_labels(df: pd.DataFrame, champ_run_id: str) -> pd.Series:
+    return df.apply(
+        lambda r: "Champion" if r["run_id"] == champ_run_id else clean_decision_label(r["decision"]),
+        axis=1,
+    )
 
 
 if active_view == "Regression (ADR)":
@@ -51,47 +55,23 @@ if active_view == "Regression (ADR)":
             selection_mode="multi",
             key="cmp_reg_families",
         )
-        chosen_fams = picked if picked else avail_fams
-        done_reg = valid_reg[valid_reg["model_family"].isin(chosen_fams)].sort_values(
-            "test_r2", ascending=True
-        ).copy()
-
+        done_reg = valid_reg[valid_reg["model_family"].isin(picked or avail_fams)].sort_values("test_r2").copy()
         champ_spec = get_champion("regression")
         done_reg["run_label"] = done_reg["run_id"].map(short_run_label)
-        done_reg["decision_label"] = done_reg.apply(
-            lambda r: "Champion"
-            if r["run_id"] == champ_spec.log_run_id
-            else clean_decision_label(r["decision"]),
-            axis=1,
-        )
+        done_reg["decision_label"] = _status_labels(done_reg, champ_spec.log_run_id)
 
         with st.container(border=True):
             st.markdown("**Test R2 across selected regression runs**")
             st.caption(f"Active champion: {champ_spec.display_name}.")
-            chart_df = done_reg[["run_label", "test_r2", "test_rmse", "test_mae"]].copy()
-            st.echarts_chart(
-                {
-                    "tooltip": {"trigger": "axis", "axisPointer": {"type": "shadow"}},
-                    "grid": {"left": "3%", "right": "6%", "top": 16, "bottom": 24, "containLabel": True},
-                    "dataset": {"source": chart_df},
-                    "xAxis": {"type": "value", "name": "Test R2", "min": 0.25, "max": 0.80},
-                    "yAxis": {
-                        "type": "category",
-                        "axisLabel": {"width": 195, "overflow": "truncate"},
-                    },
-                    "series": [
-                        {
-                            "type": "bar",
-                            "name": "Test R2",
-                            "encode": {
-                                "x": "test_r2",
-                                "y": "run_label",
-                                "tooltip": ["test_r2", "test_rmse", "test_mae"],
-                            },
-                        }
-                    ],
-                },
-                height=max(240, 64 + 30 * len(chart_df)),
+            bar_chart(
+                done_reg[["run_label", "test_r2", "test_rmse", "test_mae"]],
+                x="test_r2",
+                y="run_label",
+                horizontal=True,
+                x_name="Test R2",
+                x_range=(0.25, 0.80),
+                tooltip=["test_r2", "test_rmse", "test_mae"],
+                height=max(240, 64 + 30 * len(done_reg)),
                 alt="Chronological test R2 scores across selected regression runs",
             )
 
@@ -99,19 +79,10 @@ if active_view == "Regression (ADR)":
             st.markdown("**Regression run ledger**")
             st.dataframe(
                 done_reg[
-                    [
-                        "model_family",
-                        "run_label",
-                        "val_rmse",
-                        "val_r2",
-                        "test_mae",
-                        "test_rmse",
-                        "test_r2",
-                        "decision_label",
-                    ]
+                    ["model_family", "run_label", "val_rmse", "val_r2", "test_mae", "test_rmse", "test_r2", "decision_label"]
                 ].sort_values("test_r2", ascending=False),
                 hide_index=True,
-                alt="Validation and chronological test error metrics for selected ADR regression runs",
+                alt="Validation and test metrics for selected ADR regression runs",
                 column_config={
                     "model_family": "Model family",
                     "run_label": st.column_config.TextColumn("Run", pinned=True),
@@ -137,56 +108,29 @@ elif active_view == "Classification (IsCanceled)":
             selection_mode="multi",
             key="cmp_clf_families",
         )
-        chosen_fams = picked if picked else avail_fams
+        show_diag = st.toggle("Include validation-threshold diagnostics", value=False, key="clf_cmp_diag")
 
-        show_diag = st.toggle(
-            "Include validation-threshold diagnostics",
-            value=False,
-            key="clf_cmp_diag",
-        )
-        mask = clf_df["test_roc_auc"].notna() & clf_df["model_family"].isin(chosen_fams)
+        mask = clf_df["test_roc_auc"].notna() & clf_df["model_family"].isin(picked or avail_fams)
         if not show_diag:
             mask = mask & (clf_df["decision"] != "diagnostic")
 
-        done_clf = clf_df[mask].sort_values("test_roc_auc", ascending=True).copy()
+        done_clf = clf_df[mask].sort_values("test_roc_auc").copy()
         champ_spec = get_champion("classification")
         done_clf["run_label"] = done_clf["run_id"].map(short_run_label)
-        done_clf["decision_label"] = done_clf.apply(
-            lambda r: "Champion"
-            if r["run_id"] == champ_spec.log_run_id
-            else clean_decision_label(r["decision"]),
-            axis=1,
-        )
+        done_clf["decision_label"] = _status_labels(done_clf, champ_spec.log_run_id)
 
         with st.container(border=True):
             st.markdown("**Test ROC-AUC across selected classification runs**")
             st.caption(f"Active champion: {champ_spec.display_name}.")
-            chart_df = done_clf[
-                ["run_label", "test_roc_auc", "test_pr_auc", "test_f1", "test_balanced_accuracy"]
-            ].copy()
-            st.echarts_chart(
-                {
-                    "tooltip": {"trigger": "axis", "axisPointer": {"type": "shadow"}},
-                    "grid": {"left": "3%", "right": "6%", "top": 16, "bottom": 24, "containLabel": True},
-                    "dataset": {"source": chart_df},
-                    "xAxis": {"type": "value", "name": "Test ROC-AUC", "min": 0.55, "max": 0.80},
-                    "yAxis": {
-                        "type": "category",
-                        "axisLabel": {"width": 195, "overflow": "truncate"},
-                    },
-                    "series": [
-                        {
-                            "type": "bar",
-                            "name": "Test ROC-AUC",
-                            "encode": {
-                                "x": "test_roc_auc",
-                                "y": "run_label",
-                                "tooltip": ["test_roc_auc", "test_pr_auc", "test_f1", "test_balanced_accuracy"],
-                            },
-                        }
-                    ],
-                },
-                height=max(260, 64 + 28 * len(chart_df)),
+            bar_chart(
+                done_clf[["run_label", "test_roc_auc", "test_pr_auc", "test_f1", "test_balanced_accuracy"]],
+                x="test_roc_auc",
+                y="run_label",
+                horizontal=True,
+                x_name="Test ROC-AUC",
+                x_range=(0.55, 0.80),
+                tooltip=["test_roc_auc", "test_pr_auc", "test_f1", "test_balanced_accuracy"],
+                height=max(260, 64 + 28 * len(done_clf)),
                 alt="Chronological test ROC-AUC scores across selected classification runs",
             )
 
@@ -207,7 +151,7 @@ elif active_view == "Classification (IsCanceled)":
                     ]
                 ].sort_values("test_roc_auc", ascending=False),
                 hide_index=True,
-                alt="Validation and chronological test classification metrics for selected models",
+                alt="Validation and test metrics for selected classification models",
                 column_config={
                     "model_family": "Model family",
                     "run_label": st.column_config.TextColumn("Run", pinned=True),
@@ -234,49 +178,23 @@ elif active_view == "Clustering (Segments)":
             selection_mode="multi",
             key="cmp_clust_families",
         )
-        chosen_fams = picked if picked else avail_fams
-
-        clust_runs = log_df[log_df["model_family"].isin(chosen_fams)].sort_values(
-            "silhouette", ascending=True
-        ).copy()
+        clust_runs = log_df[log_df["model_family"].isin(picked or avail_fams)].sort_values("silhouette").copy()
         champ_spec = get_champion("clustering")
         clust_runs["run_label"] = clust_runs["run_id"].map(short_run_label)
-        clust_runs["decision_label"] = clust_runs.apply(
-            lambda r: "Champion"
-            if r["run_id"] == champ_spec.log_run_id
-            else clean_decision_label(r["decision"]),
-            axis=1,
-        )
+        clust_runs["decision_label"] = _status_labels(clust_runs, champ_spec.log_run_id)
 
         with st.container(border=True):
             st.markdown("**Silhouette score across selected clustering runs**")
             st.caption(f"Active champion: {champ_spec.display_name}.")
-            chart_df = clust_runs[
-                ["run_label", "silhouette", "davies_bouldin", "n_clusters", "min_cluster_share"]
-            ].copy()
-            st.echarts_chart(
-                {
-                    "tooltip": {"trigger": "axis", "axisPointer": {"type": "shadow"}},
-                    "grid": {"left": "3%", "right": "6%", "top": 16, "bottom": 24, "containLabel": True},
-                    "dataset": {"source": chart_df},
-                    "xAxis": {"type": "value", "name": "Silhouette", "min": 0.0, "max": 0.25},
-                    "yAxis": {
-                        "type": "category",
-                        "axisLabel": {"width": 195, "overflow": "truncate"},
-                    },
-                    "series": [
-                        {
-                            "type": "bar",
-                            "name": "Silhouette",
-                            "encode": {
-                                "x": "silhouette",
-                                "y": "run_label",
-                                "tooltip": ["silhouette", "davies_bouldin", "n_clusters", "min_cluster_share"],
-                            },
-                        }
-                    ],
-                },
-                height=max(240, 64 + 32 * len(chart_df)),
+            bar_chart(
+                clust_runs[["run_label", "silhouette", "davies_bouldin", "n_clusters", "min_cluster_share"]],
+                x="silhouette",
+                y="run_label",
+                horizontal=True,
+                x_name="Silhouette",
+                x_range=(0.0, 0.25),
+                tooltip=["silhouette", "davies_bouldin", "n_clusters", "min_cluster_share"],
+                height=max(240, 64 + 32 * len(clust_runs)),
                 alt="Silhouette scores across selected clustering runs",
             )
 
@@ -312,33 +230,11 @@ elif active_view == "Clustering (Segments)":
             )
 
     if audit_df is not None:
-        disp_audit = audit_df.copy()
-        disp_audit["mean_max_prob"] = disp_audit["mean_max_prob"].map(
-            lambda x: f"{x:.1%}" if pd.notna(x) else "-"
-        )
-        disp_audit["share_ge_090"] = disp_audit["share_ge_090"].map(
-            lambda x: f"{x:.1%}" if pd.notna(x) else "-"
-        )
         with st.container(border=True):
             st.markdown("**Post-hoc ADR and cancellation spreads (PCA 90%)**")
-            st.dataframe(
-                disp_audit,
-                hide_index=True,
+            show_clustering_audit(
+                audit_df,
                 alt="Comparison of clustering quality indices and post-hoc ADR and cancellation differences",
-                column_config={
-                    "model": st.column_config.TextColumn("Model", pinned=True),
-                    "n_clusters": st.column_config.NumberColumn("k", format="%d"),
-                    "min_cluster_share": st.column_config.NumberColumn("Min share", format="percent"),
-                    "silhouette": st.column_config.NumberColumn("Silhouette", format="%.4f"),
-                    "davies_bouldin": st.column_config.NumberColumn("Davies-Bouldin", format="%.4f"),
-                    "calinski_harabasz": st.column_config.NumberColumn("Calinski-Harabasz", format="%,.1f"),
-                    "adr_spread_eur": st.column_config.NumberColumn("ADR spread", format="€%.2f"),
-                    "cancel_spread_pp": st.column_config.NumberColumn("Cancel spread", format="%.2f pp"),
-                    "ari_vs_kmeans": st.column_config.NumberColumn("ARI vs KMeans", format="%.4f"),
-                    "ari_vs_gmm": st.column_config.NumberColumn("ARI vs GMM", format="%.4f"),
-                    "mean_max_prob": "Mean confidence",
-                    "share_ge_090": "Share >= 90%",
-                },
             )
 
 else:
@@ -390,13 +286,11 @@ else:
     )
     with st.container(border=True):
         st.markdown("**Dimensionality reduction synthesis across tasks**")
-        st.caption(
-            "Summary of PCA (unsupervised variance) and LDA (supervised class projection) trade-offs."
-        )
+        st.caption("Summary of PCA (unsupervised variance) and LDA (supervised class projection) trade-offs.")
         st.dataframe(
             dr_summary,
             hide_index=True,
-            alt="Comparison showing PCA hurts supervised regression and trees while improving unsupervised clustering and LDA speeds up MLP and KNN",
+            alt="PCA and LDA comparison across regression, classification, and clustering",
             column_config={
                 "task": st.column_config.TextColumn("Task and model", pinned=True),
                 "without_dr": "Original features",
@@ -411,11 +305,11 @@ else:
         show_figure(
             "linear_regression_pca_variance.png",
             "PCA cumulative explained variance across booking features",
-            alt="Cumulative explained variance curve showing principal component count needed for 90 and 95 percent variance",
+            alt="Cumulative explained variance curve showing PCs needed for 90 and 95 percent variance",
         )
     with c2.container(border=True, height="stretch"):
         show_figure(
             "clf_logreg_lda_separation.png",
             "Supervised 1D LDA projection separating canceled and kept bookings",
-            alt="Density plot of supervised 1D LDA projection showing class overlap and discrimination threshold",
+            alt="Density plot of supervised 1D LDA projection showing class overlap",
         )

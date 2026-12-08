@@ -1,16 +1,16 @@
-"""Hyperparameter tuning and experiment log inspector page."""
-
-from __future__ import annotations
+"""Experiment logs and winner audit tables."""
 
 import pandas as pd
 import streamlit as st
 
-from common import TABLES_DIR, clean_decision_label, load_csv_cached
-
-st.caption(
-    "Inspect every baseline, tuned configuration, dimensionality probe, "
-    "and champion audit table saved during model development."
+from common import (
+    TABLES_DIR,
+    clean_decision_label,
+    load_csv_cached,
+    show_clustering_audit,
 )
+
+st.caption("Browse baseline, tuned, and dimensionality-reduction experiment logs and champion audits.")
 
 FILE_MAP = {
     "Regression (ADR)": ("regression_iteration_log.csv", "regression_winner_audit.csv"),
@@ -62,10 +62,7 @@ task_choice = st.segmented_control(
     required=True,
     key="tuning_task_choice",
 )
-
-task_key = (
-    task_choice if isinstance(task_choice, str) and task_choice in FILE_MAP else "Regression (ADR)"
-)
+task_key = task_choice if task_choice in FILE_MAP else "Regression (ADR)"
 log_file, audit_file = FILE_MAP[task_key]
 log_df = load_csv_cached(str(TABLES_DIR / log_file))
 audit_df = load_csv_cached(str(TABLES_DIR / audit_file))
@@ -82,23 +79,15 @@ if log_df is not None:
     elif task_key == "Regression (ADR)":
         base_df = log_df[log_df["status"].isin(["completed_local", "completed_colab"])].copy()
     else:
-        base_df = log_df[
-            log_df["test_roc_auc"].notna() & (log_df["decision"] != "diagnostic")
-        ].copy()
+        base_df = log_df[log_df["test_roc_auc"].notna() & (log_df["decision"] != "diagnostic")].copy()
 
     families = ["All", *sorted(base_df["model_family"].dropna().unique().tolist())]
     with st.container(horizontal=True, vertical_alignment="center"):
         st.subheader("Logged experiments", icon=":material/science:")
         st.space("stretch")
-        selected_family = st.selectbox(
-            "Filter by model family",
-            families,
-            width=260,
-            key=f"tuning_family_{task_key}",
-        )
+        selected_family = st.selectbox("Filter by model family", families, width=260, key=f"tuning_family_{task_key}")
 
-    view = base_df if selected_family == "All" else base_df[base_df["model_family"] == selected_family].copy()
-    view = view.copy()
+    view = base_df.copy() if selected_family == "All" else base_df[base_df["model_family"] == selected_family].copy()
     view["decision"] = view["decision"].map(clean_decision_label)
 
     with st.container(border=True):
@@ -130,7 +119,7 @@ if log_df is not None:
             st.dataframe(
                 disp,
                 hide_index=True,
-                alt=f"Chronological regression tuning log filtered by {selected_family}",
+                alt=f"Regression tuning log filtered by {selected_family}",
                 column_config={
                     "model_family": "Model family",
                     "run_id": st.column_config.TextColumn("Run", pinned=True),
@@ -173,7 +162,7 @@ if log_df is not None:
             st.dataframe(
                 disp,
                 hide_index=True,
-                alt=f"Chronological classification tuning log filtered by {selected_family}",
+                alt=f"Classification tuning log filtered by {selected_family}",
                 column_config={
                     "model_family": "Model family",
                     "run_id": st.column_config.TextColumn("Run", pinned=True),
@@ -232,7 +221,7 @@ if audit_df is not None:
             st.dataframe(
                 audit_df,
                 hide_index=True,
-                alt="Chronological test error breakdown comparing Tuned Ridge and Champion Hybrid Ridge + XGBoost",
+                alt="Test error comparison between Tuned Ridge and Champion Hybrid Ridge + XGBoost",
                 column_config={
                     "model": st.column_config.TextColumn("Model", pinned=True),
                     "mae": st.column_config.NumberColumn("MAE", format="€%.2f"),
@@ -247,8 +236,7 @@ if audit_df is not None:
                 },
             )
         elif task_key == "Classification (IsCanceled)" and len(audit_df) >= 2:
-            bal_row = audit_df.iloc[0]
-            cal_row = audit_df.iloc[1]
+            bal_row, cal_row = audit_df.iloc[0], audit_df.iloc[1]
             tidy = pd.DataFrame(
                 [
                     {
@@ -263,35 +251,11 @@ if audit_df is not None:
             st.dataframe(
                 tidy,
                 hide_index=True,
-                alt="Full 24-metric comparison between Balanced XGBoost and Calibrated XGBoost champions",
-                column_config={
-                    "Metric": st.column_config.TextColumn("Metric", pinned=True),
-                },
+                alt="24-metric comparison between Balanced XGBoost and Calibrated XGBoost champions",
+                column_config={"Metric": st.column_config.TextColumn("Metric", pinned=True)},
             )
         else:
-            clust_disp = audit_df.copy()
-            clust_disp["mean_max_prob"] = clust_disp["mean_max_prob"].map(
-                lambda x: "-" if pd.isna(x) else f"{x:.1%}"
-            )
-            clust_disp["share_ge_090"] = clust_disp["share_ge_090"].map(
-                lambda x: "-" if pd.isna(x) else f"{x:.1%}"
-            )
-            st.dataframe(
-                clust_disp,
-                hide_index=True,
-                alt="Internal validity, ARI agreement, and post-hoc ADR and cancellation spreads for clustering champions",
-                column_config={
-                    "model": st.column_config.TextColumn("Model", pinned=True),
-                    "n_clusters": st.column_config.NumberColumn("k", format="%d"),
-                    "min_cluster_share": st.column_config.NumberColumn("Min share", format="percent"),
-                    "silhouette": st.column_config.NumberColumn("Silhouette", format="%.4f"),
-                    "davies_bouldin": st.column_config.NumberColumn("Davies-Bouldin", format="%.4f"),
-                    "calinski_harabasz": st.column_config.NumberColumn("Calinski-Harabasz", format="%,.1f"),
-                    "adr_spread_eur": st.column_config.NumberColumn("ADR spread", format="€%.2f"),
-                    "cancel_spread_pp": st.column_config.NumberColumn("Cancel spread", format="%.2f pp"),
-                    "ari_vs_kmeans": st.column_config.NumberColumn("ARI vs KMeans", format="%.4f"),
-                    "ari_vs_gmm": st.column_config.NumberColumn("ARI vs GMM", format="%.4f"),
-                    "mean_max_prob": "Mean confidence",
-                    "share_ge_090": "Share >= 90%",
-                },
+            show_clustering_audit(
+                audit_df,
+                alt="Internal validity, ARI agreement, and ADR/cancellation spreads for clustering champions",
             )
