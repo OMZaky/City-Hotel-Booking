@@ -73,12 +73,12 @@ def _clip_non_negative_log1p(X: np.ndarray) -> np.ndarray:
 
 
 def apply_training_target_cap(
-    X_train: "pd.DataFrame",
-    y_train: "pd.Series",
+    X_train: pd.DataFrame,
+    y_train: pd.Series,
     *,
     upper_cap: float | None = 1000.0,
     mode: str = "drop",
-) -> tuple["pd.DataFrame", "pd.Series", int]:
+) -> tuple[pd.DataFrame, pd.Series, int]:
     """Handle extreme corrupt target values (e.g., ADR=5400) strictly on TRAINING data.
 
     Never call this on validation or test splits; evaluation must always run against
@@ -122,8 +122,8 @@ def build_supervised_preprocessor(
     add_stay_guest_ratios: bool = True,
     scale_numeric: bool = True,
     sparse_output: bool = False,
-    min_agent_frequency: int | float | None = 50,
-    min_low_card_frequency: int | float | None = 5,
+    min_agent_frequency: float | None = 50,
+    min_low_card_frequency: float | None = 5,
     drop_collinear_totals: bool = False,
 ) -> Pipeline:
     """Build a complete leakage-free preprocessing pipeline for Regression or Classification.

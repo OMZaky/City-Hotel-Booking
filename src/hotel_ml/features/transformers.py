@@ -52,7 +52,7 @@ class BookingFeatureEngineer(BaseEstimator, TransformerMixin):
         self.add_stay_guest_ratios = add_stay_guest_ratios
         self.drop_raw_date = drop_raw_date
 
-    def fit(self, X: pd.DataFrame, y: pd.Series | None = None) -> "BookingFeatureEngineer":
+    def fit(self, X: pd.DataFrame, y: pd.Series | None = None) -> BookingFeatureEngineer:
         assert_no_forbidden_columns(X.columns, allow_targets=False)
         self.feature_names_in_ = np.asarray(list(X.columns), dtype=object)
         return self

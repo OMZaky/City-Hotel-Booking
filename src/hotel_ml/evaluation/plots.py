@@ -2,17 +2,23 @@
 
 from __future__ import annotations
 
-from pathlib import Path
 import sys
+from pathlib import Path
 
 import matplotlib
+
 if "ipykernel" not in sys.modules and "google.colab" not in sys.modules:
     matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import seaborn as sns
-from sklearn.metrics import average_precision_score, precision_recall_curve, roc_auc_score, roc_curve
+from sklearn.metrics import (
+    average_precision_score,
+    precision_recall_curve,
+    roc_auc_score,
+    roc_curve,
+)
 
 
 def apply_seaborn_theme(style: str = "whitegrid", palette: str = "deep") -> None:
@@ -27,30 +33,6 @@ def _save_and_close(fig: plt.Figure, save_path: Path | None, dpi: int = 150) -> 
         fig.savefig(save_path, dpi=dpi, bbox_inches="tight")
     plt.close(fig)
     return save_path
-
-
-def plot_model_comparison(
-    df: pd.DataFrame,
-    *,
-    x_col: str,
-    y_col: str,
-    hue_col: str = "stage",
-    title: str,
-    ylabel: str,
-    save_path: Path | None = None,
-) -> Path | None:
-    """Seaborn grouped bar chart comparing baseline vs. tuned models."""
-    apply_seaborn_theme()
-    fig, ax = plt.subplots(figsize=(9, 4.8))
-    sns.barplot(data=df, x=x_col, y=y_col, hue=hue_col, ax=ax)
-    ax.set_title(title, fontsize=13, fontweight="bold")
-    ax.set_xlabel("")
-    ax.set_ylabel(ylabel)
-    ax.tick_params(axis="x", rotation=15)
-    for container in ax.containers:
-        ax.bar_label(container, fmt="%.3f", padding=2, fontsize=8)
-    ax.legend(title="", frameon=True)
-    return _save_and_close(fig, save_path)
 
 
 def plot_actual_vs_predicted(

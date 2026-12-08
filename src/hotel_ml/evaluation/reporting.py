@@ -24,6 +24,12 @@ def _json_default(obj: Any) -> Any:
     return str(obj)
 
 
+def write_json(path: Path, payload: dict[str, Any]) -> None:
+    """Write a JSON dictionary to a single target path, creating parents if needed."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(payload, indent=2, default=_json_default), encoding="utf-8")
+
+
 def save_comparison_table(
     df: pd.DataFrame,
     task: str,

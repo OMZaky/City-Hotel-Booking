@@ -1,0 +1,112 @@
+"""Live cancellation risk predictor page."""
+
+import streamlit as st
+
+from common import booking_input_form, select_model, show_figure
+from hotel_ml.inference import predict_cancellation
+from hotel_ml.registry import get_model_metrics
+
+st.caption("Estimate booking cancellation risk using any registered classifier and an adjustable cutoff.")
+
+form_col, result_col = st.columns([1.35, 1.0], gap="medium")
+
+with form_col:
+    booking_df = booking_input_form("clf")
+
+with result_col.container(border=True):
+    st.markdown("**Scoring settings and risk forecast**")
+    spec, model = select_model("classification", "Classification model", key="clf_selected_model")
+    threshold = st.slider("Decision threshold", 0.20, 0.80, 0.50, 0.01, key="clf_threshold")
+
+    if model is not None:
+        res = predict_cancellation(booking_df, threshold=threshold, model_id=spec.model_id, model=model)
+        prob_pct = round(res["probability"] * 100.0, 1)
+
+        band = res["risk_band"]
+        if band == "High Risk":
+            st.badge("High cancellation risk", icon=":material/warning:", color="red")
+        elif band == "Medium Risk":
+            st.badge("Medium cancellation risk", icon=":material/schedule:", color="orange")
+        else:
+            st.badge("Low cancellation risk", icon=":material/check_circle:", color="green")
+
+        st.echarts_chart(
+            {
+                "series": [
+                    {
+                        "type": "gauge",
+                        "center": ["50%", "58%"],
+                        "radius": "92%",
+                        "startAngle": 200,
+                        "endAngle": -20,
+                        "min": 0,
+                        "max": 100,
+                        "progress": {"show": True, "width": 14},
+                        "axisLine": {"lineStyle": {"width": 14}},
+                        "pointer": {"show": True, "length": "52%"},
+                        "axisTick": {"show": False},
+                        "splitLine": {"length": 8},
+                        "title": {"offsetCenter": [0, "26%"], "fontSize": 13},
+                        "detail": {
+                            "valueAnimation": True,
+                            "formatter": "{value}%",
+                            "fontSize": 22,
+                            "offsetCenter": [0, "56%"],
+                        },
+                        "data": [{"value": prob_pct, "name": "Cancel probability"}],
+                    }
+                ]
+            },
+            height=250,
+            alt=f"Predicted cancellation probability is {prob_pct:.1f}% ({band}), classified as {res['label']}",
+        )
+
+        metrics = get_model_metrics("classification", spec.model_id)
+        roc_val = metrics.get("roc_auc")
+        pr_val = metrics.get("pr_auc")
+        ece_val = metrics.get("ece_10bin")
+        bal_acc = metrics.get("balanced_accuracy")
+
+        if ece_val is not None and spec.model_id == "xgboost_calibrated":
+            sub_delta = f"ECE {ece_val:.4f}"
+        elif pr_val is not None:
+            sub_delta = f"PR-AUC {pr_val:.4f}"
+        elif bal_acc is not None:
+            sub_delta = f"BalAcc {bal_acc:.1%}"
+        else:
+            sub_delta = spec.model_family
+
+        m1, m2 = st.columns(2)
+        m1.metric(
+            "Prediction",
+            "Cancel" if res["prediction"] == 1 else "Not canceled",
+            delta=f"Cutoff {threshold:.0%}",
+            delta_color="off",
+            border=True,
+            height="stretch",
+        )
+        m2.metric(
+            "Test ROC-AUC",
+            f"{roc_val:.4f}" if roc_val is not None else "n/a",
+            delta=sub_delta,
+            delta_color="off",
+            border=True,
+            height="stretch",
+        )
+
+with st.expander("Approved 18-column input preview", icon=":material/table_chart:"):
+    st.dataframe(booking_df, hide_index=True, alt="Validated 18-column booking feature row")
+
+fig_a, fig_b = st.columns(2)
+with fig_a.container(border=True, height="stretch"):
+    show_figure(
+        "clf_xgb_confusion_matrix.png",
+        "Test confusion matrix (Balanced XGBoost)",
+        alt="Confusion matrix on 13,321 chronological test bookings",
+    )
+with fig_b.container(border=True, height="stretch"):
+    show_figure(
+        "clf_xgb_roc_pr.png",
+        "Test ROC and precision-recall curves",
+        alt="ROC and Precision-Recall curves on 2017 chronological test bookings",
+    )

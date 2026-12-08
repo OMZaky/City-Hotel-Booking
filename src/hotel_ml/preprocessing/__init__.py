@@ -13,7 +13,7 @@ __all__ = [
     "NonNegativeRegressor",
     "ResidualHybridRegressor",
     "apply_training_target_cap",
-    "build_supervised_preprocessor",
     "build_clustering_preprocessor",
+    "build_supervised_preprocessor",
     "compute_recency_weights",
 ]

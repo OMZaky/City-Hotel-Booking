@@ -14,3 +14,13 @@ where = ["src"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src"]
+
+[tool.pyright]
+venvPath = "."
+venv = ".venv"
+extraPaths = ["src", "app"]
+exclude = ["notebooks", ".venv"]
+
+[tool.ruff]
+src = ["src", "app"]
+extend-exclude = ["notebooks"]

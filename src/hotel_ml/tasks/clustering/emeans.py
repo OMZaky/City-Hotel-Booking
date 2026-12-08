@@ -43,7 +43,7 @@ class EMeansClustering(ClusterMixin, BaseEstimator):
         d2_min = d2[np.arange(len(X)), labels]
         return labels, d2_min
 
-    def fit(self, X: np.ndarray, y=None) -> "EMeansClustering":
+    def fit(self, X: np.ndarray, y=None) -> EMeansClustering:
         """Fit mini-batch EMA centroids across `n_init` starts and keep lowest inertia."""
         X_arr = np.asarray(X, dtype=np.float64)
         if X_arr.ndim != 2 or len(X_arr) < self.n_clusters:

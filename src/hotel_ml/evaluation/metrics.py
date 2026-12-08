@@ -79,7 +79,7 @@ def evaluate_clustering(
     noise_share = float((~valid_mask).mean())
     valid_labels = labels_arr[valid_mask]
     unique_clusters = np.unique(valid_labels)
-    n_clusters = int(len(unique_clusters))
+    n_clusters = len(unique_clusters)
 
     if n_clusters < 2 or len(valid_labels) <= n_clusters:
         return {
@@ -91,19 +91,30 @@ def evaluate_clustering(
         }
 
     X_valid = X_features[valid_mask]
+    X_sil = np.asarray(X_valid, dtype=np.float32)
     sample_n = (
         min(silhouette_sample_size, len(X_valid))
         if silhouette_sample_size is not None
         else None
     )
-    sil = float(
-        silhouette_score(
-            X_valid,
-            valid_labels,
-            sample_size=sample_n,
-            random_state=random_state,
+    try:
+        sil = float(
+            silhouette_score(
+                X_sil,
+                valid_labels,
+                sample_size=sample_n,
+                random_state=random_state,
+            )
         )
-    )
+    except MemoryError:
+        sil = float(
+            silhouette_score(
+                X_sil,
+                valid_labels,
+                sample_size=min(5000, len(X_valid)),
+                random_state=random_state,
+            )
+        )
     dbi = float(davies_bouldin_score(X_valid, valid_labels))
     chi = float(calinski_harabasz_score(X_valid, valid_labels))
 
