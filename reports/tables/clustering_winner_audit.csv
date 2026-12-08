@@ -1,0 +1,4 @@
+model,n_clusters,min_cluster_share,silhouette,davies_bouldin,calinski_harabasz,adr_spread_eur,cancel_spread_pp,ari_vs_kmeans,ari_vs_gmm,mean_max_prob,share_ge_090
+"KMeans Champion (k=6, raw + PCA 90%)",6,0.0585,0.2076,1.4814,14249.08,68.87,38.67,1.0,0.3827,,
+"GMM Champion (k=3, tied + raw + PCA 90%)",3,0.1281,0.2087,1.5918,14368.46,26.03,39.21,0.3827,1.0,0.9757,0.9247
+"EMeans (k=2, raw + PCA 90%, lr=0.15, bs=1024)",2,0.1996,0.2062,1.7216,14011.85,14.13,9.63,0.2174,0.652,,

@@ -370,6 +370,37 @@ def test_residual_hybrid_regressor_search_and_joblib_roundtrip(tmp_path: Path) -
     np.testing.assert_allclose(loaded.predict(X_va), preds, rtol=1e-6, atol=1e-6)
 
 
+def test_emeans_clustering_fit_predict_and_joblib_roundtrip(tmp_path: Path) -> None:
+    from hotel_ml.tasks.clustering import EMeansClustering
+
+    rng = np.random.default_rng(42)
+    X_syn = np.vstack([
+        rng.normal(0.0, 0.3, size=(100, 4)),
+        rng.normal(3.0, 0.3, size=(100, 4)),
+        rng.normal(-3.0, 0.3, size=(100, 4)),
+    ])
+    est = EMeansClustering(
+        n_clusters=3,
+        batch_size=64,
+        n_epochs=15,
+        lr_max=0.3,
+        lr_min=0.02,
+        n_init=2,
+        random_state=42,
+    )
+    labels = est.fit_predict(X_syn)
+    assert labels.shape == (300,)
+    assert len(np.unique(labels)) == 3
+    assert len(est.inertia_history_) == 15
+    assert np.isfinite(est.inertia_)
+
+    artifact = tmp_path / "emeans_smoke.joblib"
+    joblib.dump(est, artifact)
+    loaded = joblib.load(artifact)
+    np.testing.assert_array_equal(loaded.predict(X_syn), labels)
+
+
+
 
 
 

@@ -1,0 +1,9 @@
+model_family,run_id,commit,status,sample_rows,change_summary,n_clusters,min_cluster_share,silhouette,davies_bouldin,calinski_harabasz,fit_sec,decision
+KMeans,Run1_Baseline_KMeans,2639112,completed_colab,78676,"Full H2 booking-time inputs (HasKids binary) + default KMeans(k=4, raw_no_log, 34 features)",4,0.1618,0.1792,1.7964,13565.48,2.03,baseline
+KMeans,Run1_Tuned_KMeans,2639112,completed_colab,78676,"Sweep k=2..8 x log1p x pca90 -> raw + PCA 90% (9 PCs), k=6",6,0.0585,0.2076,1.4814,14249.08,1.60,winner_granular
+Agglomerative,Run1_Baseline_Agg,12b98fd,completed_colab,5000,"Stratified 5000-row sample (HasKids binary) + default Agglomerative(k=4, ward, raw_no_log, 31 features)",4,0.0464,0.1673,1.6644,669.37,1.12,baseline
+Agglomerative,Run1_Tuned_Agg,12b98fd,completed_colab,5000,"Sweep k=2..8 x linkage x log1p + pca90 -> ward + log1p + PCA 90% (9 PCs), k=6 + dendrogram",6,0.0530,0.1874,1.5991,756.26,0.97,kept
+GMM,Run1_Baseline_GMM,fd8cc38,completed_colab,78676,"Full H2 booking-time inputs (HasKids binary) + default GaussianMixture(k=4, diag, raw_no_log, 34 features)",4,0.0347,0.0650,3.2208,3397.49,2.33,baseline
+GMM,Run1_Tuned_GMM,fd8cc38,completed_colab,78676,"Sweep k=2..8 x cov (diag/tied/full) x log1p x pca90 -> tied + raw + PCA 90% (9 PCs), k=3 (mean_max_prob=0.9757)",3,0.1281,0.2087,1.5918,14368.46,5.29,winner_macro
+EMeans,Run1_Baseline_EMeans,54d0e19,completed_colab,78676,"Full H2 booking-time inputs (HasKids binary) + default EMeansClustering(k=4, raw_no_log, 34 features, revivals=0)",4,0.1617,0.1792,1.7963,13565.48,5.17,baseline
+EMeans,Run1_Tuned_EMeans,54d0e19,completed_colab,78676,"Sweep k=2..8 x log1p x pca90 + EMA lr/batch -> raw + PCA 90% (9 PCs), k=2, lr=0.15, bs=1024",2,0.1996,0.2062,1.7216,14011.85,3.57,kept
