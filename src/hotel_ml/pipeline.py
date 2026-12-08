@@ -3,12 +3,12 @@ from __future__ import annotations
 from collections.abc import Iterable, Mapping
 from typing import Any
 
+from hotel_ml.classification import train_classification_models
+from hotel_ml.clustering import train_clustering_models
 from hotel_ml.config import resolve_path
 from hotel_ml.data import regenerate_processed_datasets
 from hotel_ml.registry import get_champion, get_models
-from hotel_ml.tasks.classification import train_classification_models
-from hotel_ml.tasks.clustering import train_clustering_models
-from hotel_ml.tasks.regression import train_regression_models
+from hotel_ml.regression import train_regression_models
 
 
 def _resolve_task_models(task: str, models: str | Iterable[str] | Mapping[str, Iterable[str]]) -> list[str]:

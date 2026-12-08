@@ -177,6 +177,39 @@ def build_supervised_preprocessor(
     return Pipeline(steps=[("features", fe), ("transform", ct)])
 
 
+# presets for linear/neural vs tree models
+def make_linear_prep(*, include_year: bool = True, min_agent_freq: int = 50) -> Pipeline:
+    return build_supervised_preprocessor(
+        include_arrival_year=include_year,
+        include_arrival_month=True,
+        add_cyclical_calendar=True,
+        add_stay_guest_ratios=True,
+        scale_numeric=True,
+        sparse_output=False,
+        min_agent_frequency=min_agent_freq,
+        min_low_card_frequency=5,
+    )
+
+
+def make_tree_prep(
+    *,
+    include_month: bool = False,
+    add_cyclical: bool = False,
+    add_ratios: bool = False,
+    min_agent_freq: int = 50,
+) -> Pipeline:
+    return build_supervised_preprocessor(
+        include_arrival_year=False,
+        include_arrival_month=include_month,
+        add_cyclical_calendar=add_cyclical,
+        add_stay_guest_ratios=add_ratios,
+        scale_numeric=False,
+        sparse_output=False,
+        min_agent_frequency=min_agent_freq,
+        min_low_card_frequency=5,
+    )
+
+
 def build_clustering_preprocessor(
     numerical_cols: list[str],
     categorical_cols: list[str],

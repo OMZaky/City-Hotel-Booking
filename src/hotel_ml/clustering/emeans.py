@@ -1,8 +1,12 @@
 from __future__ import annotations
 
+from typing import Any
+
 import numpy as np
 from sklearn.base import BaseEstimator, ClusterMixin
 from sklearn.cluster import kmeans_plusplus
+from sklearn.decomposition import PCA
+from sklearn.pipeline import Pipeline
 
 
 class EMeansClustering(ClusterMixin, BaseEstimator):
@@ -129,3 +133,24 @@ class EMeansClustering(ClusterMixin, BaseEstimator):
 
     def fit_predict(self, X: np.ndarray, y=None) -> np.ndarray:
         return self.fit(X, y).labels_
+
+
+def build_emeans(prep: Any) -> Pipeline:
+    return Pipeline(
+        [
+            ("prep", prep),
+            ("pca", PCA(n_components=0.90, random_state=42)),
+            (
+                "model",
+                EMeansClustering(
+                    n_clusters=2,
+                    batch_size=1024,
+                    n_epochs=25,
+                    lr_max=0.15,
+                    lr_min=0.01,
+                    n_init=3,
+                    random_state=42,
+                ),
+            ),
+        ]
+    )
