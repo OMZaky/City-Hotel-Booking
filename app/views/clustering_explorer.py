@@ -114,48 +114,46 @@ if km_prof is not None:
     km_chart["cancel_pct"] = (km_chart["posthoc_cancel_rate"] * 100.0).round(2)
 
     ch1, ch2 = st.columns(2)
-    with ch1:
-        with st.container(border=True):
-            st.markdown("**Post-hoc mean ADR by cluster**")
-            st.echarts_chart(
-                {
-                    "tooltip": {"trigger": "axis", "axisPointer": {"type": "shadow"}},
-                    "grid": {"left": "3%", "right": "4%", "top": 18, "bottom": 24, "containLabel": True},
-                    "dataset": {"source": km_chart[["cluster_label", "posthoc_mean_adr"]]},
-                    "xAxis": {"type": "category", "axisLabel": {"interval": 0}},
-                    "yAxis": {"type": "value", "name": "Mean ADR (€)"},
-                    "series": [
-                        {
-                            "type": "bar",
-                            "name": "Mean ADR (€)",
-                            "encode": {"x": "cluster_label", "y": "posthoc_mean_adr"},
-                        }
-                    ],
-                },
-                height=260,
-                alt="Mean post-hoc ADR across 6 K-Means clusters ranging from 87.10 EUR in Cluster 3 to 155.97 EUR in Cluster 2",
-            )
-    with ch2:
-        with st.container(border=True):
-            st.markdown("**Post-hoc cancellation rate by cluster**")
-            st.echarts_chart(
-                {
-                    "tooltip": {"trigger": "axis", "axisPointer": {"type": "shadow"}},
-                    "grid": {"left": "3%", "right": "4%", "top": 18, "bottom": 24, "containLabel": True},
-                    "dataset": {"source": km_chart[["cluster_label", "cancel_pct"]]},
-                    "xAxis": {"type": "category", "axisLabel": {"interval": 0}},
-                    "yAxis": {"type": "value", "min": 0, "max": 85, "name": "Cancel rate (%)"},
-                    "series": [
-                        {
-                            "type": "bar",
-                            "name": "Cancel rate (%)",
-                            "encode": {"x": "cluster_label", "y": "cancel_pct"},
-                        }
-                    ],
-                },
-                height=260,
-                alt="Post-hoc cancellation rate across 6 K-Means clusters from 32.34% in Cluster 4 up to 71.00% in Cluster 3",
-            )
+    with ch1.container(border=True):
+        st.markdown("**Post-hoc mean ADR by cluster**")
+        st.echarts_chart(
+            {
+                "tooltip": {"trigger": "axis", "axisPointer": {"type": "shadow"}},
+                "grid": {"left": "3%", "right": "4%", "top": 18, "bottom": 24, "containLabel": True},
+                "dataset": {"source": km_chart[["cluster_label", "posthoc_mean_adr"]]},
+                "xAxis": {"type": "category", "axisLabel": {"interval": 0}},
+                "yAxis": {"type": "value", "name": "Mean ADR (€)"},
+                "series": [
+                    {
+                        "type": "bar",
+                        "name": "Mean ADR (€)",
+                        "encode": {"x": "cluster_label", "y": "posthoc_mean_adr"},
+                    }
+                ],
+            },
+            height=260,
+            alt="Mean post-hoc ADR across 6 K-Means clusters ranging from 87.10 EUR in Cluster 3 to 155.97 EUR in Cluster 2",
+        )
+    with ch2.container(border=True):
+        st.markdown("**Post-hoc cancellation rate by cluster**")
+        st.echarts_chart(
+            {
+                "tooltip": {"trigger": "axis", "axisPointer": {"type": "shadow"}},
+                "grid": {"left": "3%", "right": "4%", "top": 18, "bottom": 24, "containLabel": True},
+                "dataset": {"source": km_chart[["cluster_label", "cancel_pct"]]},
+                "xAxis": {"type": "category", "axisLabel": {"interval": 0}},
+                "yAxis": {"type": "value", "min": 0, "max": 85, "name": "Cancel rate (%)"},
+                "series": [
+                    {
+                        "type": "bar",
+                        "name": "Cancel rate (%)",
+                        "encode": {"x": "cluster_label", "y": "cancel_pct"},
+                    }
+                ],
+            },
+            height=260,
+            alt="Post-hoc cancellation rate across 6 K-Means clusters from 32.34% in Cluster 4 up to 71.00% in Cluster 3",
+        )
 
     km_disp = km_prof.copy()
     km_disp.insert(
@@ -291,17 +289,15 @@ if log_df is not None:
         )
 
 fig_a, fig_b = st.columns(2)
-with fig_a:
-    with st.container(border=True, height="stretch"):
-        show_figure(
-            "clust_kmeans_pca2d.png",
-            "K-Means 2D PCA cluster projection",
-            alt="Two-dimensional PCA projection illustrating geometric separation across the 6 K-Means segments",
-        )
-with fig_b:
-    with st.container(border=True, height="stretch"):
-        show_figure(
-            "clust_agg_dendrogram.png",
-            "Agglomerative Ward dendrogram (5,000 stratified bookings)",
-            alt="Hierarchical Ward linkage dendrogram confirming natural separation into 3 macro and 6 granular groups",
-        )
+with fig_a.container(border=True, height="stretch"):
+    show_figure(
+        "clust_kmeans_pca2d.png",
+        "K-Means 2D PCA cluster projection",
+        alt="Two-dimensional PCA projection illustrating geometric separation across the 6 K-Means segments",
+    )
+with fig_b.container(border=True, height="stretch"):
+    show_figure(
+        "clust_agg_dendrogram.png",
+        "Agglomerative Ward dendrogram (5,000 stratified bookings)",
+        alt="Hierarchical Ward linkage dendrogram confirming natural separation into 3 macro and 6 granular groups",
+    )

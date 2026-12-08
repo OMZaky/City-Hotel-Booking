@@ -98,20 +98,18 @@ with st.expander("Approved 18-column input preview", icon=":material/table_chart
     )
 
 fig_a, fig_b = st.columns(2)
-with fig_a:
-    with st.container(border=True, height="stretch"):
-        show_figure(
-            "reg_hybrid_actual_vs_pred.png",
-            "Test actual versus predicted ADR (Hybrid Ridge + XGBoost)",
-            alt="Scatter plot of chronological test actual ADR versus predicted ADR tightly following the diagonal",
-        )
-with fig_b:
-    with st.container(border=True, height="stretch"):
-        show_figure(
-            "reg_hybrid_residuals.png",
-            "Chronological test residual distribution",
-            alt="Residual plot showing near-zero centered prediction errors across predicted ADR ranges",
-        )
+with fig_a.container(border=True, height="stretch"):
+    show_figure(
+        "reg_hybrid_actual_vs_pred.png",
+        "Test actual versus predicted ADR (Hybrid Ridge + XGBoost)",
+        alt="Scatter plot of chronological test actual ADR versus predicted ADR tightly following the diagonal",
+    )
+with fig_b.container(border=True, height="stretch"):
+    show_figure(
+        "reg_hybrid_residuals.png",
+        "Chronological test residual distribution",
+        alt="Residual plot showing near-zero centered prediction errors across predicted ADR ranges",
+    )
 
 with st.container(border=True):
     show_figure(

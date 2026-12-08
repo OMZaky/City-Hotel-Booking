@@ -79,7 +79,7 @@ def evaluate_clustering(
     noise_share = float((~valid_mask).mean())
     valid_labels = labels_arr[valid_mask]
     unique_clusters = np.unique(valid_labels)
-    n_clusters = int(len(unique_clusters))
+    n_clusters = len(unique_clusters)
 
     if n_clusters < 2 or len(valid_labels) <= n_clusters:
         return {

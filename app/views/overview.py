@@ -88,20 +88,18 @@ if splits_df is not None:
         )
 
 col_a, col_b = st.columns(2)
-with col_a:
-    with st.container(border=True, height="stretch"):
-        show_figure(
-            "eda_train_overview.png",
-            "Training-only ADR and cancellation distributions across segments",
-            alt="ADR distribution and cancellation rates segmented by customer and market attributes in the training split",
-        )
-with col_b:
-    with st.container(border=True, height="stretch"):
-        show_figure(
-            "eda_train_correlations.png",
-            "Training-only numeric feature correlations",
-            alt="Correlation heatmap of numeric booking features showing lead time and stay counts against ADR and cancellations",
-        )
+with col_a.container(border=True, height="stretch"):
+    show_figure(
+        "eda_train_overview.png",
+        "Training-only ADR and cancellation distributions across segments",
+        alt="ADR distribution and cancellation rates segmented by customer and market attributes in the training split",
+    )
+with col_b.container(border=True, height="stretch"):
+    show_figure(
+        "eda_train_correlations.png",
+        "Training-only numeric feature correlations",
+        alt="Correlation heatmap of numeric booking features showing lead time and stay counts against ADR and cancellations",
+    )
 
 with st.container(border=True):
     show_figure(

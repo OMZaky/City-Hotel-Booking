@@ -317,17 +317,15 @@ else:
         )
 
     c1, c2 = st.columns(2)
-    with c1:
-        with st.container(border=True, height="stretch"):
-            show_figure(
-                "linear_regression_pca_variance.png",
-                "PCA cumulative explained variance across booking features",
-                alt="Cumulative explained variance curve showing principal component count needed for 90 and 95 percent variance",
-            )
-    with c2:
-        with st.container(border=True, height="stretch"):
-            show_figure(
-                "clf_logreg_lda_separation.png",
-                "Supervised 1D LDA projection separating canceled and kept bookings",
-                alt="Density plot of supervised 1D LDA projection showing class overlap and discrimination threshold",
-            )
+    with c1.container(border=True, height="stretch"):
+        show_figure(
+            "linear_regression_pca_variance.png",
+            "PCA cumulative explained variance across booking features",
+            alt="Cumulative explained variance curve showing principal component count needed for 90 and 95 percent variance",
+        )
+    with c2.container(border=True, height="stretch"):
+        show_figure(
+            "clf_logreg_lda_separation.png",
+            "Supervised 1D LDA projection separating canceled and kept bookings",
+            alt="Density plot of supervised 1D LDA projection showing class overlap and discrimination threshold",
+        )

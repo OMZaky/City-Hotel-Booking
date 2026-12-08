@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Iterable
 from pathlib import Path
-from typing import Iterable
 
 import joblib
 import matplotlib.pyplot as plt
@@ -12,8 +12,8 @@ import numpy as np
 import pandas as pd
 import seaborn as sns
 from scipy.cluster.hierarchy import dendrogram, linkage
-from sklearn.decomposition import PCA
 from sklearn.cluster import KMeans
+from sklearn.decomposition import PCA
 from sklearn.linear_model import Ridge
 from sklearn.metrics import confusion_matrix
 from sklearn.mixture import GaussianMixture
@@ -261,7 +261,7 @@ def _summarize_clusters(
     for cl, sub in df.groupby("Cluster"):
         row = {
             "cluster": int(cl),
-            "rows": int(len(sub)),
+            "rows": len(sub),
             "share": round(len(sub) / len(df), 4),
             "median_lead_time": round(float(sub["LeadTime"].median()), 1),
             "median_nights": round(float(sub["TotalNights"].median()), 1),
