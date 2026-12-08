@@ -1,5 +1,3 @@
-"""Training pipelines for all registered Task B (IsCanceled) classifiers."""
-
 from __future__ import annotations
 
 import gc
@@ -76,7 +74,6 @@ def _build_xgb_clf_pipeline(scale_pos_weight: float) -> Pipeline:
 
 
 def build_classification_model(model_id: str, *, scale_pos_weight: float = 1.41) -> Pipeline:
-    """Construct the tuned classification pipeline for model_id (no ArrivalDateYear)."""
     if model_id == "xgboost_balanced":
         return _build_xgb_clf_pipeline(scale_pos_weight)
     if model_id == "xgboost_calibrated":
@@ -275,7 +272,6 @@ def build_classification_model(model_id: str, *, scale_pos_weight: float = 1.41)
 
 
 def train_classification_models(model_ids: Iterable[str] | None = None) -> dict[str, Any]:
-    """Train selected classification models on final_train, evaluate on test, and export artifacts."""
     selected = (
         list(model_ids)
         if model_ids is not None

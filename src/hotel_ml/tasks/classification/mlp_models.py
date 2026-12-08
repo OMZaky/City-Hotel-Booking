@@ -1,5 +1,3 @@
-"""Modern tabular MLP architectures and booking-time encoders for Task B (IsCanceled)."""
-
 from __future__ import annotations
 
 import copy
@@ -25,8 +23,6 @@ LEAD_LABELS = ["0-7d", "8-30d", "31-90d", "91-180d", "181d+"]
 
 
 class RichBookingFeatures(BaseEstimator, TransformerMixin):
-    """Stateless booking-time feature builder derived solely from the 18 approved columns."""
-
     NUMERIC_COLS: ClassVar[list[str]] = [
         "LeadTime",
         "ArrivalDateWeekNumber",
@@ -168,8 +164,6 @@ class RichBookingFeatures(BaseEstimator, TransformerMixin):
 
 
 class RealMLPScaler(BaseEstimator, TransformerMixin):
-    """Robust median/IQR scaler followed by smooth clipping x / sqrt(1 + (x/limit)^2)."""
-
     def __init__(self, clip_limit: float = 3.0) -> None:
         self.clip_limit = clip_limit
 
@@ -192,8 +186,6 @@ class RealMLPScaler(BaseEstimator, TransformerMixin):
 
 
 class PiecewiseLinearEncoder(BaseEstimator, TransformerMixin):
-    """Piecewise Linear Encoding (Gorishniy et al., NeurIPS 2022) for numeric features."""
-
     def __init__(self, n_bins: int = 16) -> None:
         self.n_bins = n_bins
 
@@ -224,8 +216,6 @@ class PiecewiseLinearEncoder(BaseEstimator, TransformerMixin):
 
 
 class FrequencyEncoder(BaseEstimator, TransformerMixin):
-    """Log-frequency encoder fit on training categories; unseen categories map to 0."""
-
     def fit(self, X: pd.DataFrame | np.ndarray, y: Any = None) -> FrequencyEncoder:
         df = pd.DataFrame(X).astype(str)
         n_rows = float(max(len(df), 1))
@@ -253,7 +243,6 @@ def build_mlp_preprocessor(
     min_agent_frequency: int = 20,
     min_interaction_frequency: int = 30,
 ) -> Pipeline:
-    """Build leakage-free preprocessing for modern tabular MLPs."""
     num_cols = RichBookingFeatures.NUMERIC_COLS
     low_cats = RichBookingFeatures.LOW_CARD_CATS
     high_cats = RichBookingFeatures.HIGH_CARD_CATS
@@ -355,8 +344,6 @@ def build_mlp_preprocessor(
 
 
 class _PeriodicEmbedding(nn.Module):
-    """Learnable Periodic (sin/cos) + Linear + SiLU embeddings for scaled numeric inputs."""
-
     def __init__(self, n_num: int, n_bins: int = 8, dim_per_feat: int = 8, sigma: float = 0.25) -> None:
         super().__init__()
         self.n_num = n_num
@@ -408,8 +395,6 @@ class _ResNetPLRNet(nn.Module):
 
 
 class _RealMLPNet(nn.Module):
-    """RealMLP-style diagonal feature scaling + smooth SiLU trunk."""
-
     def __init__(self, in_dim: int, width: int, n_layers: int, dropout: float) -> None:
         super().__init__()
         self.diag_scale = nn.Parameter(torch.ones(in_dim))
@@ -426,8 +411,6 @@ class _RealMLPNet(nn.Module):
 
 
 class _SwiGLUNet(nn.Module):
-    """Gated SiLU linear-unit residual network."""
-
     def __init__(self, in_dim: int, width: int, n_blocks: int, dropout: float) -> None:
         super().__init__()
         self.in_proj = nn.Linear(in_dim, width)
@@ -447,8 +430,6 @@ class _SwiGLUNet(nn.Module):
 
 
 class _BatchEnsembleLinear(nn.Module):
-    """Rank-1 multiplicative BatchEnsemble layer used in TabM (ICLR 2025)."""
-
     def __init__(self, in_dim: int, out_dim: int, k: int) -> None:
         super().__init__()
         self.k = k
@@ -461,14 +442,12 @@ class _BatchEnsembleLinear(nn.Module):
             self.s.bernoulli_(0.5).mul_(2.0).sub_(1.0)
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
-        # x shape: (batch, k, in_dim)
+        # x: (batch, k, in_dim)
         h = self.linear(x * self.r.unsqueeze(0))
         return h * self.s.unsqueeze(0) + self.bias.unsqueeze(0)
 
 
 class _TabMNet(nn.Module):
-    """Parameter-efficient TabM implicit ensemble of k=16 MLPs."""
-
     def __init__(
         self,
         in_dim: int,
@@ -500,7 +479,7 @@ class _TabMNet(nn.Module):
         h = x.unsqueeze(1).expand(-1, self.k, -1)
         for be, norm in zip(self.be_layers, self.norms, strict=True):
             h = self.drop(torch.nn.functional.silu(norm(be(h))))
-        return self.head(h).squeeze(-1)  # (batch, k)
+        return self.head(h).squeeze(-1)
 
 
 def _resolve_device(device: str) -> torch.device:
@@ -530,8 +509,6 @@ def _build_torch_net(
 
 
 class TabularMLPClassifier(BaseEstimator, ClassifierMixin):
-    """Sklearn-compatible PyTorch tabular MLP classifier (GPU-capable, CPU-portable joblib)."""
-
     def __init__(
         self,
         arch: str = "tabm",
@@ -625,7 +602,7 @@ class TabularMLPClassifier(BaseEstimator, ClassifierMixin):
             if ep >= self.epochs - keep_k:
                 snapshots.append({name: tensor.detach().cpu().clone() for name, tensor in net.state_dict().items()})
 
-        # Average last keep_k epoch checkpoints (SWA) on CPU so joblib export stays device-agnostic
+        # average last keep_k epochs on CPU so joblib export loads anywhere
         avg_state = copy.deepcopy(snapshots[0])
         if len(snapshots) > 1:
             for name in avg_state:
@@ -679,8 +656,6 @@ def _sigmoid(z: np.ndarray) -> np.ndarray:
 
 
 class HybridTabMXGBClassifier(BaseEstimator, ClassifierMixin):
-    """Hybrid TabM + XGBoost classifier supporting logit blending and OOF base-margin boosting."""
-
     def __init__(
         self,
         mode: str = "logit_blend",
