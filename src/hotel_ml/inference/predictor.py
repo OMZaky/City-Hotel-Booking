@@ -1,5 +1,3 @@
-"""Load saved models via the registry and run single-booking inference."""
-
 from __future__ import annotations
 
 import datetime as dt
@@ -66,7 +64,6 @@ def _file_status(path: Path) -> dict[str, Any]:
 
 
 def artifact_status(task: str | None = None) -> list[dict[str, Any]]:
-    """Return disk readiness records for all registered models (optionally by task)."""
     tasks = [task] if task is not None else list(MODEL_REGISTRY.keys())
     rows: list[dict[str, Any]] = []
     for t in tasks:
@@ -85,7 +82,6 @@ def artifact_status(task: str | None = None) -> list[dict[str, Any]]:
 
 
 def load_model(task: str, model_id: str | None = None) -> Any:
-    """Load a saved .joblib artifact for a task (defaults to its champion)."""
     spec = get_model(task, model_id) if model_id is not None else get_champion(task)
     path = get_artifact_path(spec)
     if not path.exists():
@@ -101,7 +97,6 @@ def predict_adr(
     model_id: str | None = None,
     model: Any = None,
 ) -> float:
-    """Predict Average Daily Rate (EUR) using the requested or champion regression model."""
     chosen_id = model_id or get_champion("regression").model_id
     est = model if model is not None else load_model("regression", chosen_id)
     pred = float(est.predict(booking_df)[0])
@@ -115,7 +110,6 @@ def predict_cancellation(
     model_id: str | None = None,
     model: Any = None,
 ) -> dict[str, Any]:
-    """Predict cancellation label, probability, and risk band for one booking."""
     chosen_id = model_id or get_champion("classification").model_id
     est = model if model is not None else load_model("classification", chosen_id)
     prob = float(est.predict_proba(booking_df)[:, 1][0])
@@ -145,7 +139,6 @@ def _to_clustering_frame(booking_df: pd.DataFrame) -> pd.DataFrame:
 
 
 def get_segment_label(model_id: str, cluster_id: int) -> str:
-    """Resolve human-readable cluster segment names from defaults or profile CSV."""
     if model_id == "kmeans" and cluster_id in KMEANS_SEGMENT_LABELS:
         return KMEANS_SEGMENT_LABELS[cluster_id]
     if model_id == "gmm" and cluster_id in GMM_SEGMENT_LABELS:
@@ -170,7 +163,6 @@ def predict_segment(
     model_id: str | None = None,
     model: Any = None,
 ) -> dict[str, Any]:
-    """Assign a booking to its clustering segment using any registered clustering model."""
     chosen_id = model_id or get_champion("clustering").model_id
     est = model if model is not None else load_model("clustering", chosen_id)
     x_seg = _to_clustering_frame(booking_df)

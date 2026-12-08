@@ -1,5 +1,3 @@
-"""Training-only EDA, split-drift diagnostics, and data-quality reporting for H2."""
-
 from __future__ import annotations
 
 import sys
@@ -22,7 +20,6 @@ from hotel_ml.evaluation.reporting import save_comparison_table, save_json_repor
 
 
 def compute_split_diagnostics(splits: dict[str, pd.DataFrame]) -> pd.DataFrame:
-    """Summarize size, date ranges, LeadTime censoring, targets, and unseen Agents per split."""
     train_agents = set(splits["train"]["Agent"].astype(str).unique())
     ft_agents = set(splits["final_train"]["Agent"].astype(str).unique())
 
@@ -66,7 +63,6 @@ def compute_split_diagnostics(splits: dict[str, pd.DataFrame]) -> pd.DataFrame:
 def generate_eda_and_split_figures(
     splits: dict[str, pd.DataFrame],
 ) -> dict[str, Path]:
-    """Generate training-only Seaborn EDA figures plus chronological split-drift panel."""
     apply_seaborn_theme()
     fig_dir = get_figures_dir()
     train_df = splits["train"].copy()
@@ -74,7 +70,7 @@ def generate_eda_and_split_figures(
 
     saved: dict[str, Path] = {}
 
-    # 1. Training-only EDA overview (strictly 31,007 train rows — zero val/test leakage)
+    # 1. train-only EDA overview (31k train rows)
     fig, axes = plt.subplots(2, 2, figsize=(13, 8.5))
     sns.countplot(data=train_df, x="IsCanceled", hue="IsCanceled", palette="deep", legend=False, ax=axes[0, 0])
     axes[0, 0].set_xticks([0, 1], ["Not Canceled", "Canceled"])
@@ -98,7 +94,7 @@ def generate_eda_and_split_figures(
     plt.close(fig)
     saved["eda_train_overview"] = p1
 
-    # 2. Training-only correlation heatmap on approved booking-time numerics + targets
+    # 2. train-only numeric correlation heatmap
     num_cols = [
         "IsCanceled",
         "ADR",
@@ -124,7 +120,7 @@ def generate_eda_and_split_figures(
     plt.close(fig)
     saved["eda_train_correlations"] = p2
 
-    # 3. Chronological split drift & validation LeadTime right-censoring panel
+    # 3. split drift & validation lead-time censoring plot
     combo = pd.concat(
         [splits[k].assign(Split=k) for k in ("train", "validation", "test")],
         ignore_index=True,
@@ -156,7 +152,6 @@ def run_data_diagnostics(
     *,
     save_figures: bool = True,
 ) -> dict[str, Any]:
-    """Run full deterministic cleaning audit, split diagnostics, and Seaborn EDA export."""
     _, _, audit_counts = regenerate_processed_datasets(write_csvs=False)
     splits = load_supervised_splits(verify=True)
     integrity = verify_split_integrity(splits)

@@ -1,5 +1,3 @@
-"""Export reproducible evaluation CSV tables and JSON experiment reports."""
-
 from __future__ import annotations
 
 import json
@@ -25,7 +23,6 @@ def _json_default(obj: Any) -> Any:
 
 
 def write_json(path: Path, payload: dict[str, Any]) -> None:
-    """Write a JSON dictionary to a single target path, creating parents if needed."""
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(payload, indent=2, default=_json_default), encoding="utf-8")
 
@@ -35,7 +32,6 @@ def save_comparison_table(
     task: str,
     filename: str,
 ) -> tuple[Path, Path]:
-    """Save table to both `outputs/<task>/` and tracked `reports/tables/`."""
     out_path = get_outputs_dir(task) / filename
     rep_path = get_tables_dir() / f"{task}_{filename}"
     df.to_csv(out_path, index=False)
@@ -48,7 +44,6 @@ def save_json_report(
     task: str,
     filename: str,
 ) -> tuple[Path, Path]:
-    """Save JSON metadata/tuning summary to both `outputs/<task>/` and tracked `reports/tables/`."""
     out_path = get_outputs_dir(task) / filename
     rep_path = get_tables_dir() / f"{task}_{filename}"
     text = json.dumps(payload, indent=2, default=_json_default)

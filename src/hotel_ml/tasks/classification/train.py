@@ -1,5 +1,3 @@
-"""Training pipelines for all registered Task B (IsCanceled) classifiers."""
-
 from __future__ import annotations
 
 import gc
@@ -27,6 +25,12 @@ from hotel_ml.evaluation import (
 )
 from hotel_ml.preprocessing import build_supervised_preprocessor
 from hotel_ml.registry import get_artifact_path, get_model, get_models
+from hotel_ml.tasks.classification.mlp_models import (
+    HybridTabMXGBClassifier,
+    RichBookingFeatures,
+    TabularMLPClassifier,
+    build_mlp_preprocessor,
+)
 
 
 def _build_xgb_clf_pipeline(scale_pos_weight: float) -> Pipeline:
@@ -70,7 +74,6 @@ def _build_xgb_clf_pipeline(scale_pos_weight: float) -> Pipeline:
 
 
 def build_classification_model(model_id: str, *, scale_pos_weight: float = 1.41) -> Pipeline:
-    """Construct the tuned classification pipeline for model_id (no ArrivalDateYear)."""
     if model_id == "xgboost_balanced":
         return _build_xgb_clf_pipeline(scale_pos_weight)
     if model_id == "xgboost_calibrated":
@@ -134,6 +137,57 @@ def build_classification_model(model_id: str, *, scale_pos_weight: float = 1.41)
                         random_state=42,
                     ),
                 ),
+            ]
+        )
+    if model_id == "mlp_tabm":
+        return Pipeline(
+            steps=[
+                (
+                    "prep",
+                    build_mlp_preprocessor(
+                        use_ple=False,
+                        use_target_enc=True,
+                        min_agent_frequency=20,
+                        min_interaction_frequency=30,
+                    ),
+                ),
+                (
+                    "model",
+                    TabularMLPClassifier(
+                        arch="tabm",
+                        width=128,
+                        n_layers=3,
+                        dropout=0.31470067420386955,
+                        lr=0.0019474567621559778,
+                        weight_decay=0.0012326403640344475,
+                        batch_size=512,
+                        epochs=14,
+                        label_smoothing=0.02,
+                        pos_weight=1.0,
+                        k_ensemble=24,
+                        n_cont_features=len(RichBookingFeatures.NUMERIC_COLS),
+                        swa_last_k=4,
+                        device="auto",
+                        random_state=42,
+                    ),
+                ),
+            ]
+        )
+    if model_id == "hybrid_tabm_xgb":
+        return Pipeline(
+            steps=[
+                (
+                    "model",
+                    HybridTabMXGBClassifier(
+                        mode="logit_blend",
+                        w_tabm=0.55,
+                        w_xgb=0.45,
+                        tabm_pos_weight=1.0,
+                        xgb_scale_pos_weight=1.0,
+                        device="auto",
+                        random_state=42,
+                    ),
+                )
             ]
         )
     if model_id == "bagging":
@@ -218,7 +272,6 @@ def build_classification_model(model_id: str, *, scale_pos_weight: float = 1.41)
 
 
 def train_classification_models(model_ids: Iterable[str] | None = None) -> dict[str, Any]:
-    """Train selected classification models on final_train, evaluate on test, and export artifacts."""
     selected = (
         list(model_ids)
         if model_ids is not None

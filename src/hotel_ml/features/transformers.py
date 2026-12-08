@@ -1,5 +1,3 @@
-"""Leakage-free, picklable booking-time feature engineering for H2."""
-
 from __future__ import annotations
 
 import numpy as np
@@ -33,12 +31,6 @@ CATEGORICAL_BASE_COLUMNS: tuple[str, ...] = (
 
 
 class BookingFeatureEngineer(BaseEstimator, TransformerMixin):
-    """Stateless booking-time feature engineering safe for sklearn Pipelines & joblib.
-
-    Learns zero population parameters in `fit()`, enforces zero forbidden columns,
-    and outputs a clean numeric + categorical DataFrame ready for `ColumnTransformer`.
-    """
-
     def __init__(
         self,
         *,
@@ -61,7 +53,7 @@ class BookingFeatureEngineer(BaseEstimator, TransformerMixin):
         assert_no_forbidden_columns(X.columns, allow_targets=False)
         out = X.copy()
 
-        # Normalize string columns cleanly for both batch splits and single-row inference
+        # clean up string columns before encoding
         for col in CATEGORICAL_BASE_COLUMNS:
             if col in out.columns:
                 out[col] = out[col].astype(str).str.strip()
@@ -102,7 +94,6 @@ class BookingFeatureEngineer(BaseEstimator, TransformerMixin):
         return out
 
     def get_output_column_groups(self) -> tuple[list[str], list[str]]:
-        """Return (numeric_columns, categorical_columns) emitted by `transform()`."""
         num_cols = list(NUMERIC_BASE_COLUMNS)
         if not self.include_arrival_year:
             num_cols.remove("ArrivalDateYear")

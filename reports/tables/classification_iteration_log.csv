@@ -37,3 +37,7 @@ MLP,Run1_Tuned_MLP_ValThr,9f3aa4a,completed_colab,"Validation F1 threshold diagn
 MLP,DR_PCA90,9f3aa4a,completed_colab,"Validation DR check: PCA 90% variance (15 PCs)",0.5962,0.3876,0.2562,,,,,,,,dr_comparison
 MLP,DR_PCA95,9f3aa4a,completed_colab,"Validation DR check: PCA 95% variance (23 PCs)",0.6103,0.4054,0.1786,,,,,,,,dr_comparison
 MLP,DR_LDA1,9f3aa4a,completed_colab,"Validation DR check: supervised LDA (1 component; beat original 0.6494, 3.8x faster)",0.6531,0.4537,0.1947,,,,,,,,dr_comparison
+MLP,Run2_PyTorch_RealMLP_PLE,mlp-classification,completed_local,"Rich booking-time features + RealMLPScaler + PLE(16) + TargetEnc + PyTorch RealMLP (w=256, 3L, CosineLR+SWA)",0.6748,0.4718,,,,,,,,,superseded
+MLP,Run2_PyTorch_ResNet_PLR,mlp-classification,completed_local,"Rich booking-time features + RealMLPScaler + PLE(16) + Periodic PLR + TargetEnc + Tabular ResNet (w=256, 3 blocks)",0.6733,0.4695,,,,,,,,,superseded
+MLP,Run2_PyTorch_TabM_PLR,mlp-classification,completed_local,"Rich booking-time features + RealMLPScaler + Periodic PLR + TabM BatchEnsemble (k=16, w=192, CosineLR+SWA, ECE=0.0220)",0.6973,0.5064,,0.7090,0.6542,0.6631,0.4409,0.5297,0.7677,0.6958,superseded
+MLP,Run2_ColabOptuna_TabM_PLR,764925f,completed_colab,"25-trial Optuna TPE on T4 GPU: RealMLPScaler + TargetEnc + Periodic PLR + TabM (k=24, w=128, 3L, drop=0.315, lr=1.95e-3, ep=14, Brier=0.1781)",0.7011,,,0.7151,0.6524,0.7004,0.4080,0.5156,0.7730,0.7014,kept

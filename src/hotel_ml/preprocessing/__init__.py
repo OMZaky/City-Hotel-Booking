@@ -1,5 +1,3 @@
-"""Leakage-free preprocessing pipeline builders for supervised and clustering tasks."""
-
 from hotel_ml.preprocessing.builders import (
     NonNegativeRegressor,
     ResidualHybridRegressor,

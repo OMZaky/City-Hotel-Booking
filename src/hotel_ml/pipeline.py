@@ -1,5 +1,3 @@
-"""End-to-end training orchestrator delegating to modular per-task pipelines."""
-
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
@@ -36,7 +34,6 @@ def run_all(
     models: str | Iterable[str] | Mapping[str, Iterable[str]] = "champions",
     regenerate_data: bool = False,
 ) -> dict[str, Any]:
-    """Run requested task pipelines sequentially and return collected metrics."""
     processed_h2 = resolve_path("data/processed/H2.csv")
     if regenerate_data or not processed_h2.exists():
         regenerate_processed_datasets(write_csvs=True)

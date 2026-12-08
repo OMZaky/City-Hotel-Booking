@@ -1,5 +1,3 @@
-"""Configuration and project-path helpers for hotel_ml."""
-
 from __future__ import annotations
 
 from pathlib import Path
@@ -11,7 +9,6 @@ DEFAULT_CONFIG_VERSION = "v1"
 
 
 def get_project_root() -> Path:
-    """Resolve repository root deterministically from this package path."""
     return Path(__file__).resolve().parents[2]
 
 

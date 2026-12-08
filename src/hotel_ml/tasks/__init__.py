@@ -1,5 +1,3 @@
-"""Task-specific training and analysis pipelines for City Hotel (H2)."""
-
 from hotel_ml.tasks.classification import train_classification_models
 from hotel_ml.tasks.clustering import EMeansClustering, train_clustering_models
 from hotel_ml.tasks.dimensionality import (

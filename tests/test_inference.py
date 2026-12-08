@@ -72,7 +72,7 @@ def test_registry_and_metrics_lookup() -> None:
     assert get_champion("classification").model_id == "xgboost_balanced"
     assert get_champion("clustering").model_id == "kmeans"
     assert len(get_models("regression")) == 5
-    assert len(get_models("classification")) == 7
+    assert len(get_models("classification")) == 8
     assert len(get_models("clustering")) == 3
 
     reg_metrics = get_model_metrics("regression", "ridge")
@@ -81,7 +81,7 @@ def test_registry_and_metrics_lookup() -> None:
 
 def test_saved_artifacts_predict_across_champions_and_alternatives() -> None:
     rows = artifact_status()
-    assert len(rows) == 15
+    assert len(rows) == 16
     assert all(r["exists"] for r in rows)
 
     booking = _sample_booking()
@@ -89,7 +89,7 @@ def test_saved_artifacts_predict_across_champions_and_alternatives() -> None:
         adr = predict_adr(booking, model_id=mid)
         assert np.isfinite(adr) and adr >= 0.0
 
-    for cid in ("xgboost_balanced", "xgboost_calibrated", "logreg", "random_forest"):
+    for cid in ("xgboost_balanced", "xgboost_calibrated", "mlp_tabm", "logreg", "random_forest"):
         clf_res = predict_cancellation(booking, threshold=0.50, model_id=cid)
         assert 0.0 <= clf_res["probability"] <= 1.0
         assert clf_res["prediction"] in (0, 1)

@@ -1,5 +1,3 @@
-"""Training pipelines for all registered Task C (unsupervised clustering) models."""
-
 from __future__ import annotations
 
 import gc
@@ -120,7 +118,6 @@ def _build_clustering_pipeline(
 
 
 def train_clustering_models(model_ids: Iterable[str] | None = None) -> dict[str, Any]:
-    """Train selected unsupervised clustering pipelines and export artifacts, profiles, and metrics."""
     apply_seaborn_theme()
     selected = (
         list(model_ids)
@@ -198,7 +195,7 @@ def train_clustering_models(model_ids: Iterable[str] | None = None) -> dict[str,
             fig.savefig(fig_dir / "clust_kmeans_pca2d.png", dpi=150, bbox_inches="tight")
             plt.close(fig)
 
-    # Refresh Ward dendrogram whenever default champions are built
+    # update dendrogram when running default champions
     if "kmeans" in selected or "gmm" in selected:
         seg_counts = df["MarketSegment"].value_counts()
         strata = df["MarketSegment"].where(

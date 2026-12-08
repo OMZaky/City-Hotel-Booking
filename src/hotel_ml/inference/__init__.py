@@ -1,5 +1,3 @@
-"""Booking-time inference schema validation and saved-artifact prediction."""
-
 from hotel_ml.inference.predictor import (
     GMM_SEGMENT_LABELS,
     KMEANS_SEGMENT_LABELS,

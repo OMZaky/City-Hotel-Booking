@@ -1,5 +1,3 @@
-"""Seaborn-first visualization helpers for EDA, model evaluation, PCA/LDA, and clustering."""
-
 from __future__ import annotations
 
 import sys
@@ -22,7 +20,6 @@ from sklearn.metrics import (
 
 
 def apply_seaborn_theme(style: str = "whitegrid", palette: str = "deep") -> None:
-    """Apply consistent Seaborn styling across all generated project figures."""
     sns.set_theme(style=style, palette=palette, context="notebook")
 
 
@@ -44,7 +41,6 @@ def plot_actual_vs_predicted(
     max_points: int = 4000,
     random_state: int = 42,
 ) -> Path | None:
-    """Seaborn scatterplot of actual vs. predicted ADR with diagonal reference line."""
     apply_seaborn_theme()
     plot_df = pd.DataFrame({"Actual ADR": y_true, "Predicted ADR": y_pred})
     if len(plot_df) > max_points:
@@ -75,7 +71,6 @@ def plot_residuals(
     title: str,
     save_path: Path | None = None,
 ) -> Path | None:
-    """Seaborn residual distribution and residuals-vs-predicted diagnostic panel."""
     apply_seaborn_theme()
     residuals = np.asarray(y_true) - np.asarray(y_pred)
     diag = pd.DataFrame({"Predicted ADR": y_pred, "Residual": residuals})
@@ -109,7 +104,6 @@ def plot_confusion_matrix(
     title: str,
     save_path: Path | None = None,
 ) -> Path | None:
-    """Seaborn annotated confusion matrix heatmap."""
     apply_seaborn_theme()
     labels = ["Not Canceled", "Canceled"]
     fig, ax = plt.subplots(figsize=(5.8, 4.8))
@@ -134,7 +128,6 @@ def plot_roc_pr_curves(
     title: str,
     save_path: Path | None = None,
 ) -> Path | None:
-    """Seaborn side-by-side ROC and Precision-Recall curve comparison."""
     apply_seaborn_theme()
     fig, axes = plt.subplots(1, 2, figsize=(12, 4.8))
 
@@ -162,7 +155,6 @@ def plot_pca_variance(
     title: str = "PCA Explained Variance",
     save_path: Path | None = None,
 ) -> Path | None:
-    """Seaborn scree & cumulative explained variance panel for PCA justification."""
     apply_seaborn_theme()
     n = len(explained_variance_ratio)
     comp = np.arange(1, n + 1)

@@ -1,5 +1,3 @@
-"""Unified chronological hyperparameter search utilities."""
-
 from __future__ import annotations
 
 import time
@@ -16,8 +14,6 @@ from hotel_ml.data.splits import build_predefined_holdout_split
 
 @dataclass(frozen=True)
 class SearchSummary:
-    """Structured summary of a chronological hyperparameter tuning run."""
-
     best_params: dict[str, Any]
     best_score: float
     scoring: str
@@ -42,12 +38,6 @@ def run_chronological_search(
     n_jobs: int = -1,
     cv: Any | None = None,
 ) -> SearchSummary:
-    """Run hyperparameter search strictly using chronological validation (never shuffled KFold).
-
-    By default evaluates candidates on `PredefinedSplit` (`train` -> `validation`) with
-    `refit=False` and `error_score="raise"` so invalid parameter combinations fail loudly
-    rather than silently producing NaN scores.
-    """
     if cv is None:
         X_dev, predefined_cv = build_predefined_holdout_split(X_train, X_val)
         y_dev = pd.concat([y_train, y_val], axis=0, ignore_index=True)

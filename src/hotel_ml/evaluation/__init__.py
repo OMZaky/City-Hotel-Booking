@@ -1,5 +1,3 @@
-"""Unified evaluation metrics, Seaborn visualization utilities, and table reporting."""
-
 from hotel_ml.evaluation.metrics import (
     evaluate_classification,
     evaluate_clustering,
