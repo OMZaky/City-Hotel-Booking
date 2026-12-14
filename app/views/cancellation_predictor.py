@@ -1,5 +1,3 @@
-"""Live cancellation risk predictor page."""
-
 import streamlit as st
 
 from common import booking_input_form, select_model, show_figure
@@ -16,19 +14,25 @@ with form_col:
 with result_col.container(border=True):
     st.markdown("**Scoring settings and risk forecast**")
     spec, model = select_model("classification", "Classification model", key="clf_selected_model")
-    threshold = st.slider("Decision threshold", 0.20, 0.80, 0.50, 0.01, key="clf_threshold")
+    threshold = st.slider("Decision threshold", 0.05, 0.95, 0.50, 0.01, key="clf_threshold")
 
     if model is not None:
         res = predict_cancellation(booking_df, threshold=threshold, model_id=spec.model_id, model=model)
         prob_pct = round(res["probability"] * 100.0, 1)
 
         band = res["risk_band"]
-        if band == "High Risk":
-            st.badge("High cancellation risk", icon=":material/warning:", color="red")
-        elif band == "Medium Risk":
-            st.badge("Medium cancellation risk", icon=":material/schedule:", color="orange")
+        if res["prediction"] == 1:
+            st.badge(
+                f"Predicted: Cancel ({prob_pct:.1f}% >= {threshold:.0%} cutoff)",
+                icon=":material/warning:",
+                color="red",
+            )
         else:
-            st.badge("Low cancellation risk", icon=":material/check_circle:", color="green")
+            st.badge(
+                f"Predicted: Not canceled ({prob_pct:.1f}% < {threshold:.0%} cutoff)",
+                icon=":material/check_circle:",
+                color="green",
+            )
 
         st.echarts_chart(
             {
@@ -76,10 +80,20 @@ with result_col.container(border=True):
         else:
             sub_delta = spec.model_family
 
+        if res["prediction"] == 1:
+            pred_label = "Cancel"
+        else:
+            pred_label = "Not canceled"
+
+        if roc_val is not None:
+            roc_text = f"{roc_val:.4f}"
+        else:
+            roc_text = "n/a"
+
         m1, m2 = st.columns(2)
         m1.metric(
             "Prediction",
-            "Cancel" if res["prediction"] == 1 else "Not canceled",
+            pred_label,
             delta=f"Cutoff {threshold:.0%}",
             delta_color="off",
             border=True,
@@ -87,7 +101,7 @@ with result_col.container(border=True):
         )
         m2.metric(
             "Test ROC-AUC",
-            f"{roc_val:.4f}" if roc_val is not None else "n/a",
+            roc_text,
             delta=sub_delta,
             delta_color="off",
             border=True,

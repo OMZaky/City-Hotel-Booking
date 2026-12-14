@@ -1,39 +1,19 @@
-from __future__ import annotations
-
-import gc
 import json
-from collections.abc import Iterable
-from typing import Any
 
 import joblib
-import matplotlib.pyplot as plt
-import numpy as np
 import pandas as pd
-import seaborn as sns
-from scipy.cluster.hierarchy import dendrogram, linkage
-from sklearn.decomposition import PCA
-from sklearn.model_selection import StratifiedShuffleSplit
 
-from hotel_ml.clustering.emeans import build_emeans
+from hotel_ml.clustering.agglomerative import run_agglomerative
 from hotel_ml.clustering.gmm import build_gmm
 from hotel_ml.clustering.kmeans import build_kmeans
-from hotel_ml.config import (
-    get_figures_dir,
-    get_outputs_dir,
-    load_task_config,
-)
+from hotel_ml.config import get_outputs_dir, load_task_config
 from hotel_ml.data import load_cleaned_h2
-from hotel_ml.evaluation import apply_seaborn_theme, evaluate_clustering, write_json
+from hotel_ml.evaluation import evaluate_clustering, write_json
 from hotel_ml.preprocessing import build_clustering_preprocessor
 from hotel_ml.registry import get_artifact_path, get_model, get_models
 
 
-def _summarize_clusters(
-    x_raw: pd.DataFrame,
-    posthoc: pd.DataFrame,
-    labels: np.ndarray,
-    probs: np.ndarray | None = None,
-) -> pd.DataFrame:
+def _summarize_clusters(x_raw, posthoc, labels, probs=None):
     df = x_raw.copy()
     df["Cluster"] = labels
     df["TotalNights"] = df["StaysInWeekendNights"] + df["StaysInWeekNights"]
@@ -44,7 +24,7 @@ def _summarize_clusters(
 
     rows = []
     for cl, sub in df.groupby("Cluster"):
-        row: dict[str, Any] = {
+        row = {
             "cluster": int(cl),
             "rows": len(sub),
             "share": round(len(sub) / len(df), 4),
@@ -66,158 +46,67 @@ def _summarize_clusters(
     return pd.DataFrame(rows).sort_values("cluster").reset_index(drop=True)
 
 
-def _clustering_features(cfg: dict) -> tuple[list[str], list[str], list[str], list[str]]:
-    num_cols = [c for c in cfg["features"]["numerical"] if c not in ("Children", "Babies")]
-    log1p_cols = list(cfg["features"]["log1p_numerical"])
-    bin_cols = [*cfg["features"]["binary"], "HasKids"]
-    cat_cols = list(cfg["features"]["categorical"])
-    return num_cols, log1p_cols, bin_cols, cat_cols
+def train_clustering_models(model_ids=None):
+    if model_ids is not None:
+        selected = list(model_ids)
+    else:
+        selected = []
+        for s in get_models("clustering"):
+            selected.append(s.model_id)
 
-
-def _build_clustering_pipeline(
-    model_id: str,
-    num_cols: list[str],
-    cat_cols: list[str],
-    bin_cols: list[str],
-    log1p_cols: list[str],
-) -> Any:
-    prep = build_clustering_preprocessor(
-        num_cols,
-        cat_cols,
-        binary_cols=bin_cols,
-        log1p_cols=log1p_cols,
-        use_log1p=False,
-        scale_binary=False,
-    )
-    builders = {
-        "kmeans": build_kmeans,
-        "gmm": build_gmm,
-        "emeans": build_emeans,
-    }
-    if model_id not in builders:
-        raise KeyError(f"Unknown clustering model_id: {model_id}")
-    return builders[model_id](prep)
-
-
-def train_clustering_models(model_ids: Iterable[str] | None = None) -> dict[str, Any]:
-    apply_seaborn_theme()
-    selected = (
-        list(model_ids)
-        if model_ids is not None
-        else [s.model_id for s in get_models("clustering")]
-    )
     cfg = load_task_config("clustering")
     df = load_cleaned_h2().reset_index(drop=True)
     df["HasKids"] = ((df["Children"].fillna(0) + df["Babies"]) > 0).astype(int)
 
-    num_cols, log1p_cols, bin_cols, cat_cols = _clustering_features(cfg)
+    num_cols = []
+    for c in cfg["features"]["numerical"]:
+        if c not in ("Children", "Babies"):
+            num_cols.append(c)
+    log1p_cols = list(cfg["features"]["log1p_numerical"])
+    bin_cols = list(cfg["features"]["binary"]) + ["HasKids"]
+    cat_cols = list(cfg["features"]["categorical"])
+
     x_cluster = df[num_cols + bin_cols + cat_cols].copy()
     posthoc = df[["ADR", "IsCanceled"]].copy()
     sil_sample = int(cfg["data"]["silhouette_sample_size"])
+    builders = {"kmeans": build_kmeans, "gmm": build_gmm}
 
     out_dir = get_outputs_dir("clustering")
     metrics_path = out_dir / "model_metrics.json"
-    all_metrics: dict[str, Any] = (
-        json.loads(metrics_path.read_text(encoding="utf-8")) if metrics_path.exists() else {}
-    )
-    trained_results: dict[str, Any] = {}
-    fig_dir = get_figures_dir()
+    all_metrics = {}
+    if metrics_path.exists():
+        with open(metrics_path) as f:
+            all_metrics = json.load(f)
 
+    results = {}
     for mid in selected:
         spec = get_model("clustering", mid)
-        pipe = _build_clustering_pipeline(mid, num_cols, cat_cols, bin_cols, log1p_cols)
-        pipe.fit(x_cluster)
-        x_prep = pipe.named_steps["prep"].transform(x_cluster)
-        x_pca = pipe.named_steps["pca"].transform(x_prep)
+        prep = build_clustering_preprocessor(num_cols, cat_cols, binary_cols=bin_cols, log1p_cols=log1p_cols, use_log1p=False)
+        pipe = builders[mid](prep).fit(x_cluster)
+
+        x_pca = pipe.named_steps["pca"].transform(pipe.named_steps["prep"].transform(x_cluster))
         model_step = pipe.named_steps["model"]
         labels = model_step.predict(x_pca)
-        probs = model_step.predict_proba(x_pca) if hasattr(model_step, "predict_proba") else None
+        if hasattr(model_step, "predict_proba"):
+            probs = model_step.predict_proba(x_pca)
+        else:
+            probs = None
 
-        metrics = evaluate_clustering(
-            x_pca, labels, silhouette_sample_size=sil_sample, random_state=42
-        )
+        metrics = evaluate_clustering(x_pca, labels, silhouette_sample_size=sil_sample, random_state=42)
         prof = _summarize_clusters(x_cluster, posthoc, labels, probs)
-        metrics["adr_spread_eur"] = round(
-            float(prof["posthoc_mean_adr"].max() - prof["posthoc_mean_adr"].min()), 2
-        )
-        metrics["cancel_spread_pp"] = round(
-            float((prof["posthoc_cancel_rate"].max() - prof["posthoc_cancel_rate"].min()) * 100.0), 2
-        )
+        metrics["adr_spread_eur"] = round(float(prof["posthoc_mean_adr"].max() - prof["posthoc_mean_adr"].min()), 2)
+        metrics["cancel_spread_pp"] = round(float((prof["posthoc_cancel_rate"].max() - prof["posthoc_cancel_rate"].min()) * 100.0), 2)
 
         art_path = get_artifact_path(spec)
         joblib.dump(pipe, art_path)
-        del pipe, model_step, x_pca
-        gc.collect()
         prof.to_csv(out_dir / f"{mid}_profiles.csv", index=False)
 
         all_metrics[mid] = metrics
-        trained_results[mid] = {
-            "model": spec.display_name,
-            "metrics": metrics,
-            "artifact": str(art_path),
-        }
+        results[mid] = {"model": spec.display_name, "metrics": metrics, "artifact": str(art_path)}
 
-        if mid == "kmeans":
-            coords_2d = PCA(n_components=2, random_state=42).fit_transform(x_prep)
-            rng = np.random.default_rng(42)
-            vis_idx = rng.choice(len(x_cluster), size=min(10000, len(x_cluster)), replace=False)
-            vis_df = pd.DataFrame(
-                {
-                    "PC1": coords_2d[vis_idx, 0],
-                    "PC2": coords_2d[vis_idx, 1],
-                    "Cluster": labels[vis_idx].astype(str),
-                }
-            )
-            fig, ax = plt.subplots(figsize=(8.5, 5.5))
-            sns.scatterplot(
-                data=vis_df, x="PC1", y="PC2", hue="Cluster", alpha=0.45, s=16, palette="tab10", ax=ax
-            )
-            ax.set(title="K-Means Booking Segments (k=6, 2D PCA projection)")
-            fig.tight_layout()
-            fig.savefig(fig_dir / "clust_kmeans_pca2d.png", dpi=150, bbox_inches="tight")
-            plt.close(fig)
-
-    # update dendrogram when running default champions
-    if "kmeans" in selected or "gmm" in selected:
-        seg_counts = df["MarketSegment"].value_counts()
-        strata = df["MarketSegment"].where(
-            ~df["MarketSegment"].isin(seg_counts[seg_counts < 10].index), "Other"
-        )
+    if selected:
         sample_n = int(cfg["data"]["agglomerative_sample_size"])
-        sample_idx, _ = next(
-            StratifiedShuffleSplit(n_splits=1, train_size=sample_n, random_state=42).split(df, strata)
-        )
-        x_sample = x_cluster.iloc[np.sort(sample_idx)]
-        agg_prep = build_clustering_preprocessor(
-            num_cols,
-            cat_cols,
-            binary_cols=bin_cols,
-            log1p_cols=log1p_cols,
-            use_log1p=True,
-            scale_binary=False,
-        )
-        x_agg_pca = PCA(n_components=0.90, random_state=42).fit_transform(
-            agg_prep.fit_transform(x_sample)
-        )
-        z_matrix = linkage(x_agg_pca, method="ward")
-        fig, ax = plt.subplots(figsize=(11, 4.8))
-        dendrogram(
-            z_matrix,
-            truncate_mode="lastp",
-            p=30,
-            show_leaf_counts=True,
-            leaf_rotation=45,
-            leaf_font_size=9,
-            ax=ax,
-        )
-        ax.set(
-            title="Agglomerative Ward Dendrogram (5,000 stratified rows)",
-            xlabel="Merged clusters",
-            ylabel="Linkage distance",
-        )
-        fig.tight_layout()
-        fig.savefig(fig_dir / "clust_agg_dendrogram.png", dpi=150, bbox_inches="tight")
-        plt.close(fig)
+        all_metrics["agglomerative"] = run_agglomerative(df, x_cluster, num_cols, cat_cols, bin_cols, log1p_cols, sample_n=sample_n)
 
     write_json(metrics_path, all_metrics)
-    return trained_results
+    return results

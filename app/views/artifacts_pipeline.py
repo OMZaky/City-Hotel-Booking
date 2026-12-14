@@ -1,5 +1,3 @@
-"""Artifact inventory and local training runner."""
-
 from pathlib import Path
 
 import pandas as pd
@@ -17,15 +15,29 @@ st.caption(
 
 records = artifact_status()
 project_root = resolve_path(".")
-ready_count = sum(1 for r in records if r["exists"])
-total_mb = sum(float(r.get("size_mb", 0.0)) for r in records if r["exists"])
-figure_count = len(list(FIGURES_DIR.glob("*.png"))) if FIGURES_DIR.exists() else 0
+
+ready_count = 0
+total_mb = 0.0
+for r in records:
+    if r["exists"]:
+        ready_count += 1
+        total_mb += float(r.get("size_mb", 0.0))
+
+if FIGURES_DIR.exists():
+    figure_count = len(list(FIGURES_DIR.glob("*.png")))
+else:
+    figure_count = 0
+
+if ready_count == len(records):
+    ready_delta = "All registered models built"
+else:
+    ready_delta = "Rebuild missing models"
 
 with st.grid(3):
     st.metric(
         "Models ready",
         f"{ready_count} / {len(records)}",
-        delta="All registered models built" if ready_count == len(records) else "Rebuild missing models",
+        delta=ready_delta,
         delta_color="off",
         border=True,
         height="stretch",
@@ -54,18 +66,16 @@ for r in records:
         rel_path = raw_path.relative_to(project_root).as_posix()
     except ValueError:
         rel_path = raw_path.name
-    rows.append(
-        {
-            "display_name": r["display_name"],
-            "task": r["task"].capitalize(),
-            "model_family": r["model_family"],
-            "is_champion": bool(r["is_champion"]),
-            "exists": bool(r["exists"]),
-            "rel_path": rel_path,
-            "size_mb": float(r["size_mb"]),
-            "updated_at": r["updated_at"],
-        }
-    )
+    rows.append({
+        "display_name": r["display_name"],
+        "task": r["task"].capitalize(),
+        "model_family": r["model_family"],
+        "is_champion": bool(r["is_champion"]),
+        "exists": bool(r["exists"]),
+        "rel_path": rel_path,
+        "size_mb": float(r["size_mb"]),
+        "updated_at": r["updated_at"],
+    })
 
 with st.container(border=True):
     st.subheader("Registered artifact inventory", icon=":material/layers:")
@@ -89,13 +99,22 @@ with st.container(border=True):
     st.subheader("Train models locally", icon=":material/play_arrow:")
     st.caption("Fit selected models on chronological splits and refresh Streamlit caches.")
 
-    spec_map = {f"{r['task']}:{r['model_id']}": r for r in records}
-    default_selected = [f"{r['task']}:{r['model_id']}" for r in records if r["is_champion"]]
+    spec_map = {}
+    default_selected = []
+    for r in records:
+        k = f"{r['task']}:{r['model_id']}"
+        spec_map[k] = r
+        if r["is_champion"]:
+            default_selected.append(k)
+
+    def _format_train_key(k):
+        return f"{spec_map[k]['task'].capitalize()} · {spec_map[k]['display_name']}"
+
     train_keys = st.multiselect(
         "Models to train",
         list(spec_map.keys()),
         default=default_selected,
-        format_func=lambda k: f"{spec_map[k]['task'].capitalize()} · {spec_map[k]['display_name']}",
+        format_func=_format_train_key,
         key="train_model_multiselect",
     )
 
@@ -112,7 +131,7 @@ if run_mode == "selected" and not train_keys:
     st.warning("Pick at least one model to train.", icon=":material/warning:")
 elif run_mode is not None:
     if run_mode == "selected":
-        task_map: dict[str, list[str]] = {}
+        task_map = {}
         for k in train_keys:
             t_name, m_id = k.split(":", 1)
             task_map.setdefault(t_name, []).append(m_id)

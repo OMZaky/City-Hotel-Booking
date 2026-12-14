@@ -1,5 +1,9 @@
-# Keep serialized models/pipelines local for live demo; exclude from git and submission ZIP
+# Exclude heavy local models; allow-list champions for instant inference
 *
 !.gitignore
 !.gitkeep
 !*/
+!regression/hybrid_ridge_xgb_model.joblib
+!classification/xgboost_champion_model.joblib
+!clustering/kmeans_champion_model.joblib
+!clustering/gmm_champion_model.joblib

@@ -1,16 +1,13 @@
-"""Shared data loaders, presets, input form, and UI helpers."""
-
 import datetime as dt
 import json
 from pathlib import Path
-from typing import Any
 
 import pandas as pd
 import streamlit as st
 
 from hotel_ml.config import get_figures_dir, get_tables_dir
 from hotel_ml.inference import artifact_status, build_booking_row, load_model
-from hotel_ml.registry import ModelSpec, get_champion, get_model, get_models
+from hotel_ml.registry import get_champion, get_model, get_models
 
 TABLES_DIR = get_tables_dir()
 FIGURES_DIR = get_figures_dir()
@@ -30,7 +27,7 @@ CHANNEL_OPTIONS = ["TA/TO", "Direct", "Corporate", "GDS", "Undefined"]
 ROOM_OPTIONS = ["A", "B", "C", "D", "E", "F", "G", "P"]
 CUSTOMER_OPTIONS = ["Transient", "Transient-Party", "Contract", "Group"]
 
-PRESETS: dict[str, dict[str, Any]] = {
+PRESETS = {
     "Leisure couple": {
         "lead_time": 65,
         "arrival_date": dt.date(2017, 7, 15),
@@ -112,16 +109,14 @@ DECISION_LABELS = {
 }
 
 
-def clean_decision_label(val: Any) -> str:
-    """Turn internal log decision tokens into readable labels."""
+def clean_decision_label(val):
     if pd.isna(val):
         return "-"
     key = str(val).strip()
     return DECISION_LABELS.get(key, key.replace("_", " ").capitalize())
 
 
-def short_run_label(run_id: str) -> str:
-    """Shorten run IDs so they fit cleanly on chart axes."""
+def short_run_label(run_id):
     replacements = [
         ("Run1_Baseline_", "Baseline "),
         ("Run1_Tuned_", "Tuned "),
@@ -141,44 +136,64 @@ def short_run_label(run_id: str) -> str:
     return label.replace("_", " ")
 
 
-def format_model_option(spec: ModelSpec) -> str:
-    """Format model dropdown labels with a champion tag."""
-    return f"{spec.display_name} [Champion]" if spec.is_champion else spec.display_name
+def format_model_option(spec):
+    if spec.is_champion:
+        return f"{spec.display_name} [Champion]"
+    return spec.display_name
+
+
+def _format_pct(v):
+    if pd.notna(v):
+        return f"{v:.1%}"
+    return "-"
 
 
 @st.cache_data
-def load_csv_cached(path_str: str) -> pd.DataFrame | None:
-    """Load a CSV if it exists."""
+def load_csv_cached(path_str):
     path = Path(path_str)
-    return pd.read_csv(path) if path.exists() else None
+    if path.exists():
+        return pd.read_csv(path)
+    return None
 
 
 @st.cache_data
-def load_json_cached(path_str: str) -> dict[str, Any] | None:
-    """Load a JSON dict if it exists."""
+def load_json_cached(path_str):
     path = Path(path_str)
-    return json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
+    if path.exists():
+        with open(path) as f:
+            return json.load(f)
+    return None
 
 
 @st.cache_resource
-def get_cached_model(task: str, model_id: str) -> Any:
-    """Load and cache a saved joblib model."""
+def get_cached_model(task, model_id):
     return load_model(task, model_id)
 
 
-def select_model(task: str, label: str, key: str) -> tuple[ModelSpec, Any | None]:
-    """Render model selector, check artifact readiness, and load the cached model."""
+def select_model(task, label, key):
     specs = get_models(task)
-    model_ids = [s.model_id for s in specs]
-    champ_id = get_champion(task).model_id
-    ready_by_id = {r["model_id"]: r["exists"] for r in artifact_status(task)}
+    model_ids = []
+    for s in specs:
+        model_ids.append(s.model_id)
 
-    default_idx = model_ids.index(champ_id) if champ_id in model_ids else 0
+    champ_id = get_champion(task).model_id
+    ready_by_id = {}
+    for r in artifact_status(task):
+        ready_by_id[r["model_id"]] = r["exists"]
+
+    if champ_id in model_ids:
+        default_idx = model_ids.index(champ_id)
+    else:
+        default_idx = 0
+
+    def _format_id(mid):
+        return format_model_option(get_model(task, mid))
+
     selected_id = st.selectbox(
         label,
         model_ids,
         index=default_idx,
-        format_func=lambda mid: format_model_option(get_model(task, mid)),
+        format_func=_format_id,
         key=key,
     )
     if not isinstance(selected_id, str):
@@ -199,22 +214,24 @@ def select_model(task: str, label: str, key: str) -> tuple[ModelSpec, Any | None
 
 
 def bar_chart(
-    df: pd.DataFrame,
-    x: str,
-    y: str,
-    *,
-    horizontal: bool = False,
-    x_name: str | None = None,
-    y_name: str | None = None,
-    x_range: tuple[float, float] | None = None,
-    y_range: tuple[float, float] | None = None,
-    tooltip: list[str] | None = None,
-    height: int = 250,
-    alt: str = "",
-) -> None:
-    """Render a simple ECharts bar chart from a DataFrame."""
-    x_axis: dict[str, Any] = {"type": "value" if horizontal else "category"}
-    y_axis: dict[str, Any] = {"type": "category" if horizontal else "value"}
+    df,
+    x,
+    y,
+    horizontal=False,
+    x_name=None,
+    y_name=None,
+    x_range=None,
+    y_range=None,
+    tooltip=None,
+    height=250,
+    alt="",
+):
+    if horizontal:
+        x_axis = {"type": "value"}
+        y_axis = {"type": "category", "axisLabel": {"width": 195, "overflow": "truncate"}}
+    else:
+        x_axis = {"type": "category", "axisLabel": {"interval": 0}}
+        y_axis = {"type": "value"}
 
     if x_name:
         x_axis["name"] = x_name
@@ -224,12 +241,8 @@ def bar_chart(
         x_axis["min"], x_axis["max"] = x_range
     if y_range:
         y_axis["min"], y_axis["max"] = y_range
-    if horizontal:
-        y_axis["axisLabel"] = {"width": 195, "overflow": "truncate"}
-    else:
-        x_axis["axisLabel"] = {"interval": 0}
 
-    encode: dict[str, Any] = {"x": x, "y": y}
+    encode = {"x": x, "y": y}
     if tooltip:
         encode["tooltip"] = tooltip
 
@@ -247,11 +260,10 @@ def bar_chart(
     )
 
 
-def show_clustering_audit(audit_df: pd.DataFrame, alt: str) -> None:
-    """Format and display the clustering winner comparison table."""
+def show_clustering_audit(audit_df, alt):
     disp = audit_df.copy()
     for col in ("mean_max_prob", "share_ge_090"):
-        disp[col] = disp[col].map(lambda v: f"{v:.1%}" if pd.notna(v) else "-")
+        disp[col] = disp[col].map(_format_pct)
 
     st.dataframe(
         disp,
@@ -274,31 +286,29 @@ def show_clustering_audit(audit_df: pd.DataFrame, alt: str) -> None:
     )
 
 
-def show_figure(filename: str, caption: str, alt: str) -> None:
-    """Show a generated figure image or a short note if missing."""
+def show_figure(filename, caption, alt):
     path = FIGURES_DIR / filename
     if path.exists():
         st.image(str(path), caption=caption, alt=alt, width="stretch")
     else:
         st.info(
-            f"Figure `{path.name}` is not generated yet. Run `python run_pipeline.py` to build charts.",
+            f"Figure `{path.name}` is missing from `reports/figures/`.",
             icon=":material/info:",
         )
 
 
-def _apply_preset(key_prefix: str, preset_name: str) -> None:
+def _apply_preset(key_prefix, preset_name):
     for field, val in PRESETS[preset_name].items():
         st.session_state[f"{key_prefix}_{field}"] = val
 
 
-def _on_preset_change(key_prefix: str) -> None:
+def _on_preset_change(key_prefix):
     selected = st.session_state.get(f"{key_prefix}_preset")
     if selected in PRESETS:
         _apply_preset(key_prefix, selected)
 
 
-def booking_input_form(key_prefix: str) -> pd.DataFrame:
-    """Render the booking-time input form and return a validated 18-column row."""
+def booking_input_form(key_prefix):
     preset_key = f"{key_prefix}_preset"
     default_preset = "Leisure couple"
     if preset_key not in st.session_state or st.session_state[preset_key] not in PRESETS:
@@ -357,6 +367,11 @@ def booking_input_form(key_prefix: str) -> pd.DataFrame:
             )
             week_nights = 1
 
+    if agent is None:
+        agent_val = "no agent"
+    else:
+        agent_val = agent
+
     return build_booking_row(
         lead_time=int(lead_time_raw or 0),
         arrival_date=arrival_date,
@@ -369,7 +384,7 @@ def booking_input_form(key_prefix: str) -> pd.DataFrame:
         market_segment=str(segment or "Online TA"),
         distribution_channel=str(channel or "TA/TO"),
         reserved_room_type=str(room or "A"),
-        agent=agent if agent is not None else "no agent",
+        agent=agent_val,
         customer_type=str(customer or "Transient"),
         has_company=int(bool(has_company)),
     )

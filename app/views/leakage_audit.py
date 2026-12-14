@@ -1,5 +1,3 @@
-"""Champion summary and booking-time leakage audit page."""
-
 import pandas as pd
 import streamlit as st
 
@@ -52,8 +50,8 @@ TASK_HEADERS = {
 }
 
 
-def _highlights(task: str, metrics: dict[str, float]) -> list[str]:
-    lines: list[str] = []
+def _highlights(task, metrics):
+    lines = []
     if task == "regression":
         if "r2" in metrics:
             lines.append(f"Test R2: {metrics['r2']:.4f}")
@@ -61,28 +59,42 @@ def _highlights(task: str, metrics: dict[str, float]) -> list[str]:
             lines.append(f"RMSE: €{metrics['rmse']:.2f} | MAE: €{metrics['mae']:.2f}")
     elif task == "classification":
         if "roc_auc" in metrics:
-            pr = f" | PR-AUC: {metrics['pr_auc']:.4f}" if "pr_auc" in metrics else ""
-            lines.append(f"Test ROC-AUC: {metrics['roc_auc']:.4f}{pr}")
+            line = f"Test ROC-AUC: {metrics['roc_auc']:.4f}"
+            if "pr_auc" in metrics:
+                line = f"{line} | PR-AUC: {metrics['pr_auc']:.4f}"
+            lines.append(line)
         if "balanced_accuracy" in metrics and "f1" in metrics:
             lines.append(f"BalAcc: {metrics['balanced_accuracy']:.2%} | F1: {metrics['f1']:.4f}")
     else:
         if "silhouette" in metrics:
-            k_txt = f"k={int(metrics['n_clusters'])} | " if "n_clusters" in metrics else ""
-            lines.append(f"{k_txt}Silhouette: {metrics['silhouette']:.4f}")
+            if "n_clusters" in metrics:
+                lines.append(f"k={int(metrics['n_clusters'])} | Silhouette: {metrics['silhouette']:.4f}")
+            else:
+                lines.append(f"Silhouette: {metrics['silhouette']:.4f}")
         if "adr_spread_eur" in metrics:
             lines.append(f"ADR spread: €{metrics['adr_spread_eur']:.2f}")
         if "cancel_spread_pp" in metrics:
             lines.append(f"Cancel spread: {metrics['cancel_spread_pp']:.2f} pp")
-    return lines or ["Metrics recorded after training"]
+
+    if not lines:
+        return ["Metrics recorded after training"]
+    return lines
 
 
-status_map = {(r["task"], r["model_id"]): r["exists"] for r in artifact_status()}
+status_map = {}
+for r in artifact_status():
+    status_map[(r["task"], r["model_id"])] = r["exists"]
+
 cols = st.columns(3)
-for col, task in zip(cols, ("regression", "classification", "clustering"), strict=True):
+tasks = ("regression", "classification", "clustering")
+for i in range(len(tasks)):
+    col = cols[i]
+    task = tasks[i]
     spec = get_champion(task)
     metrics = get_model_metrics(task, spec.model_id)
     ready = status_map.get((task, spec.model_id), False)
-    bullets = [*_highlights(task, metrics), f"Registered models: {len(get_models(task))}"]
+    bullets = _highlights(task, metrics) + [f"Registered models: {len(get_models(task))}"]
+
     with col.container(border=True, height="stretch"):
         if ready:
             st.badge("Ready champion", icon=":material/verified:", color="green")
@@ -90,7 +102,10 @@ for col, task in zip(cols, ("regression", "classification", "clustering"), stric
             st.badge("Artifact missing", icon=":material/verified:", color="blue")
         st.subheader(TASK_HEADERS[task])
         st.markdown(f"**{spec.display_name}**")
-        st.markdown("\n".join(f"- {b}" for b in bullets))
+        bullet_lines = []
+        for b in bullets:
+            bullet_lines.append(f"- {b}")
+        st.markdown("\n".join(bullet_lines))
         st.caption(spec.description)
 
 st.space("small")
@@ -99,12 +114,15 @@ with st.container(border=True):
     st.subheader("Booking-time leakage audit", icon=":material/shield:")
     st.caption("Predictions only use fields known when a booking is made; post-booking columns are blocked.")
 
-    approved_df = pd.DataFrame(
-        [{"Column": col, "Feature group": APPROVED_GROUPS.get(col, "Booking attribute")} for col in APPROVED_INPUT_COLUMNS]
-    )
-    forbidden_df = pd.DataFrame(
-        [{"Column": col, "Why excluded": FORBIDDEN_REASONS.get(col, "Post-booking leakage field")} for col in FORBIDDEN_COLUMNS]
-    )
+    approved_rows = []
+    for col in APPROVED_INPUT_COLUMNS:
+        approved_rows.append({"Column": col, "Feature group": APPROVED_GROUPS.get(col, "Booking attribute")})
+    approved_df = pd.DataFrame(approved_rows)
+
+    forbidden_rows = []
+    for col in sorted(FORBIDDEN_COLUMNS):
+        forbidden_rows.append({"Column": col, "Why excluded": FORBIDDEN_REASONS.get(col, "Post-booking leakage field")})
+    forbidden_df = pd.DataFrame(forbidden_rows)
 
     c_app, c_forb = st.columns(2)
     with c_app:

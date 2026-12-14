@@ -1,5 +1,3 @@
-"""Live ADR regression predictor page."""
-
 import pandas as pd
 import streamlit as st
 
@@ -37,10 +35,9 @@ with result_col.container(border=True):
         rmse_val = metrics.get("rmse")
         mae_val = metrics.get("mae")
 
-        if hasattr(model, "predict_components"):
-            lin_part, res_part = model.predict_components(booking_df)
-            lin_val = float(lin_part[0])
-            res_val = float(res_part[0])
+        if hasattr(model, "linear_estimator_") and hasattr(model, "residual_estimator_"):
+            lin_val = float(model.linear_estimator_.predict(booking_df)[0])
+            res_val = float(model.residual_estimator_.predict(booking_df)[0])
             delta_text = f"XGB residual {res_val:+.2f} EUR"
             chart_df = pd.DataFrame(
                 {
@@ -65,6 +62,18 @@ with result_col.container(border=True):
             )
             chart_alt = f"Predicted ADR {pred_adr:.2f} EUR vs 2017 test mean {test_mean:.2f} EUR"
 
+        if r2_val is not None:
+            r2_text = f"{r2_val:.4f}"
+        else:
+            r2_text = "n/a"
+
+        if rmse_val is not None:
+            r2_delta = f"RMSE €{rmse_val:.2f}"
+        elif mae_val is not None:
+            r2_delta = f"MAE €{mae_val:.2f}"
+        else:
+            r2_delta = "Chronological test"
+
         st.metric(
             "Predicted nightly ADR",
             f"€{pred_adr:.2f}",
@@ -84,8 +93,8 @@ with result_col.container(border=True):
         )
         m2.metric(
             "Model test R2",
-            f"{r2_val:.4f}" if r2_val is not None else "n/a",
-            delta=f"RMSE €{rmse_val:.2f}" if rmse_val is not None else (f"MAE €{mae_val:.2f}" if mae_val is not None else "Chronological test"),
+            r2_text,
+            delta=r2_delta,
             delta_color="off",
             border=True,
             height="stretch",

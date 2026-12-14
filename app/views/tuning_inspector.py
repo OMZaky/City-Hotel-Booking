@@ -1,5 +1,3 @@
-"""Experiment logs and winner audit tables."""
-
 import pandas as pd
 import streamlit as st
 
@@ -46,13 +44,17 @@ CLF_AUDIT_ROWS = [
 ]
 
 
-def _fmt_opt(val, fmt: str) -> str:
-    if pd.isna(val):
-        return "-"
-    try:
-        return fmt.format(float(val))
-    except (TypeError, ValueError):
-        return str(val)
+def _format_series(series, fmt):
+    out = []
+    for val in series:
+        if pd.isna(val):
+            out.append("-")
+        else:
+            try:
+                out.append(fmt.format(float(val)))
+            except (TypeError, ValueError):
+                out.append(str(val))
+    return out
 
 
 task_choice = st.segmented_control(
@@ -62,14 +64,18 @@ task_choice = st.segmented_control(
     required=True,
     key="tuning_task_choice",
 )
-task_key = task_choice if task_choice in FILE_MAP else "Regression (ADR)"
+if task_choice in FILE_MAP:
+    task_key = task_choice
+else:
+    task_key = "Regression (ADR)"
+
 log_file, audit_file = FILE_MAP[task_key]
 log_df = load_csv_cached(str(TABLES_DIR / log_file))
 audit_df = load_csv_cached(str(TABLES_DIR / audit_file))
 
 if log_df is not None:
     include_extra = st.toggle(
-        "Include validation probes, DR checks, and colleague references",
+        "Include validation probes, DR checks, and other reference runs",
         value=False,
         key=f"tuning_all_{task_key}",
     )
@@ -81,13 +87,16 @@ if log_df is not None:
     else:
         base_df = log_df[log_df["test_roc_auc"].notna() & (log_df["decision"] != "diagnostic")].copy()
 
-    families = ["All", *sorted(base_df["model_family"].dropna().unique().tolist())]
+    families = ["All"] + sorted(base_df["model_family"].dropna().unique().tolist())
     with st.container(horizontal=True, vertical_alignment="center"):
         st.subheader("Logged experiments", icon=":material/science:")
         st.space("stretch")
         selected_family = st.selectbox("Filter by model family", families, width=260, key=f"tuning_family_{task_key}")
 
-    view = base_df.copy() if selected_family == "All" else base_df[base_df["model_family"] == selected_family].copy()
+    if selected_family == "All":
+        view = base_df.copy()
+    else:
+        view = base_df[base_df["model_family"] == selected_family].copy()
     view["decision"] = view["decision"].map(clean_decision_label)
 
     with st.container(border=True):
@@ -114,7 +123,7 @@ if log_df is not None:
                 ("test_rmse", "€{:.2f}"),
                 ("test_r2", "{:.4f}"),
             ]:
-                disp[col] = disp[col].map(lambda v, f=fmt: _fmt_opt(v, f))
+                disp[col] = _format_series(disp[col], fmt)
             disp["mean_test_residual"] = disp["mean_test_residual"].fillna("-")
             st.dataframe(
                 disp,
@@ -158,7 +167,7 @@ if log_df is not None:
                 ("test_roc_auc", "{:.4f}"),
                 ("test_pr_auc", "{:.4f}"),
             ]:
-                disp[col] = disp[col].map(lambda v, f=fmt: _fmt_opt(v, f))
+                disp[col] = _format_series(disp[col], fmt)
             st.dataframe(
                 disp,
                 hide_index=True,
@@ -237,19 +246,16 @@ if audit_df is not None:
             )
         elif task_key == "Classification (IsCanceled)" and len(audit_df) >= 2:
             bal_row, cal_row = audit_df.iloc[0], audit_df.iloc[1]
-            tidy = pd.DataFrame(
-                [
-                    {
+            tidy_rows = []
+            for col, label, fmt in CLF_AUDIT_ROWS:
+                if col in audit_df.columns:
+                    tidy_rows.append({
                         "Metric": label,
                         str(bal_row["model"]): fmt.format(float(bal_row[col])),
                         str(cal_row["model"]): fmt.format(float(cal_row[col])),
-                    }
-                    for col, label, fmt in CLF_AUDIT_ROWS
-                    if col in audit_df.columns
-                ]
-            )
+                    })
             st.dataframe(
-                tidy,
+                pd.DataFrame(tidy_rows),
                 hide_index=True,
                 alt="24-metric comparison between Balanced XGBoost and Calibrated XGBoost champions",
                 column_config={"Metric": st.column_config.TextColumn("Metric", pinned=True)},
