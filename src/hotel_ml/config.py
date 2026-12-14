@@ -1,53 +1,53 @@
-from __future__ import annotations
-
 from pathlib import Path
-from typing import Any
 
 import yaml
 
 DEFAULT_CONFIG_VERSION = "v1"
 
 
-def get_project_root() -> Path:
+def get_project_root():
     return Path(__file__).resolve().parents[2]
 
 
-def load_yaml(path: Path) -> dict[str, Any]:
-    with path.open("r", encoding="utf-8") as fh:
-        data = yaml.safe_load(fh)
-    return data or {}
+def load_yaml(path):
+    with open(path) as f:
+        return yaml.safe_load(f) or {}
 
 
-def load_base_config() -> dict[str, Any]:
+def load_base_config():
     return load_yaml(get_project_root() / "configs" / "base.yaml")
 
 
-def load_task_config(task: str, version: str = DEFAULT_CONFIG_VERSION) -> dict[str, Any]:
+def load_task_config(task, version=DEFAULT_CONFIG_VERSION):
     return load_yaml(get_project_root() / "configs" / task / version / "config.yaml")
 
 
-def resolve_path(relative_or_abs: str | Path) -> Path:
-    p = Path(relative_or_abs)
-    return p if p.is_absolute() else get_project_root() / p
+def resolve_path(path):
+    p = Path(path)
+    if p.is_absolute():
+        return p
+    return get_project_root() / p
 
 
-def ensure_dir(path: Path) -> Path:
+def ensure_dir(path):
     path.mkdir(parents=True, exist_ok=True)
     return path
 
 
-def get_artifacts_dir(task: str | None = None) -> Path:
+def get_artifacts_dir(task=None):
     base = get_project_root() / "artifacts"
-    return ensure_dir(base / task if task else base)
+    if task:
+        return ensure_dir(base / task)
+    return ensure_dir(base)
 
 
-def get_outputs_dir(task: str) -> Path:
+def get_outputs_dir(task):
     return ensure_dir(get_project_root() / "outputs" / task)
 
 
-def get_tables_dir() -> Path:
+def get_tables_dir():
     return ensure_dir(get_project_root() / "reports" / "tables")
 
 
-def get_figures_dir() -> Path:
+def get_figures_dir():
     return ensure_dir(get_project_root() / "reports" / "figures")

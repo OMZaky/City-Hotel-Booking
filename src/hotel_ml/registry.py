@@ -1,16 +1,12 @@
-from __future__ import annotations
-
 import json
 from dataclasses import dataclass
-from pathlib import Path
-from typing import Any
 
 import pandas as pd
 
 from hotel_ml.config import get_artifacts_dir, get_outputs_dir, get_tables_dir
 
 
-@dataclass(frozen=True)
+@dataclass
 class ModelSpec:
     model_id: str
     task: str
@@ -22,225 +18,148 @@ class ModelSpec:
     is_champion: bool = False
 
 
-# add/remove models here and mark one is_champion=True per task
-MODEL_REGISTRY: dict[str, tuple[ModelSpec, ...]] = {
+MODEL_REGISTRY = {
     "regression": (
         ModelSpec(
-            model_id="hybrid_ridge_xgb",
-            task="regression",
-            display_name="Hybrid Ridge + XGBoost",
-            model_family="Hybrid(Ridge+XGB)",
-            artifact_filename="hybrid_ridge_xgb_model.joblib",
-            log_run_id="Run1_Tuned_Hybrid",
-            description="Stage 1 Ridge (alpha=200) linear inflation trend plus Stage 2 XGBoost residuals.",
+            "hybrid_ridge_xgb", "regression", "Hybrid Ridge + XGBoost", "Hybrid(Ridge+XGB)",
+            "hybrid_ridge_xgb_model.joblib", "Run1_Tuned_Hybrid",
+            "Stage 1 Ridge (alpha=200) linear inflation trend plus Stage 2 XGBoost residuals.",
             is_champion=True,
         ),
         ModelSpec(
-            model_id="ridge",
-            task="regression",
-            display_name="Ridge Regression (alpha=50)",
-            model_family="Linear/Ridge",
-            artifact_filename="ridge_model.joblib",
-            log_run_id="Run2_Tuned_Ridge",
-            description="Regularized linear baseline with ArrivalDateYear, cyclical calendar, and ratios.",
+            "ridge", "regression", "Ridge Regression (alpha=50)", "Linear/Ridge",
+            "ridge_model.joblib", "Run2_Tuned_Ridge",
+            "Regularized linear baseline with ArrivalDateYear, cyclical calendar, and ratios.",
         ),
         ModelSpec(
-            model_id="random_forest",
-            task="regression",
-            display_name="Random Forest Regressor",
-            model_family="RandomForest",
-            artifact_filename="rf_model.joblib",
-            log_run_id="Run3_RawTree_Unweighted",
-            description="150-tree Random Forest on cyclical calendar proxies and booking-time ratios.",
+            "random_forest", "regression", "Random Forest Regressor", "RandomForest",
+            "rf_model.joblib", "Run3_RawTree_Unweighted",
+            "150-tree Random Forest on cyclical calendar proxies and booking-time ratios.",
         ),
         ModelSpec(
-            model_id="xgboost",
-            task="regression",
-            display_name="XGBoost Regressor",
-            model_family="XGBoost",
-            artifact_filename="xgb_model.joblib",
-            log_run_id="Run2_RawTree_Unweighted",
-            description="Regularized gradient-boosted trees on cyclical calendar features without Year.",
+            "xgboost", "regression", "XGBoost Regressor", "XGBoost",
+            "xgb_model.joblib", "Run2_RawTree_Unweighted",
+            "Regularized gradient-boosted trees on cyclical calendar features without Year.",
         ),
         ModelSpec(
-            model_id="mlp",
-            task="regression",
-            display_name="MLP Neural Regressor",
-            model_family="MLP",
-            artifact_filename="mlp_model.joblib",
-            log_run_id="Run1_Tuned_MLP",
-            description="Single-hidden-layer ReLU neural network (128 units, alpha=50) with scaled numerics.",
+            "mlp", "regression", "MLP Neural Regressor", "MLP",
+            "mlp_model.joblib", "Run1_Tuned_MLP",
+            "Single-hidden-layer ReLU neural network (128 units, alpha=50) with scaled numerics.",
         ),
     ),
     "classification": (
         ModelSpec(
-            model_id="xgboost_balanced",
-            task="classification",
-            display_name="XGBoost Run 2 Balanced (spw=1.41)",
-            model_family="XGBoost",
-            artifact_filename="xgboost_champion_model.joblib",
-            log_run_id="Run2_Tuned_XGB_Balanced",
-            description="Slow-LR regularized XGBoost with class-balanced scale_pos_weight for strong recall.",
+            "xgboost_balanced", "classification", "XGBoost Run 2 Balanced (spw=1.41)", "XGBoost",
+            "xgboost_champion_model.joblib", "Run2_Tuned_XGB_Balanced",
+            "Slow-LR regularized XGBoost with class-balanced scale_pos_weight for strong recall.",
             is_champion=True,
         ),
         ModelSpec(
-            model_id="xgboost_calibrated",
-            task="classification",
-            display_name="XGBoost Run 2 Calibrated (spw=1.0)",
-            model_family="XGBoost",
-            artifact_filename="xgboost_calibrated_model.joblib",
-            log_run_id="Run2_Tuned_XGB_SPW1",
-            description="Unweighted XGBoost Run 2 tuned for well-calibrated probabilities (low ECE).",
+            "xgboost_calibrated", "classification", "XGBoost Run 2 Calibrated (spw=1.0)", "XGBoost",
+            "xgboost_calibrated_model.joblib", "Run2_Tuned_XGB_SPW1",
+            "Unweighted XGBoost Run 2 tuned for well-calibrated probabilities (low ECE).",
         ),
         ModelSpec(
-            model_id="random_forest",
-            task="classification",
-            display_name="Random Forest (balanced_subsample)",
-            model_family="RandomForest",
-            artifact_filename="rf_clf_model.joblib",
-            log_run_id="Run1_Tuned_RF",
-            description="300-tree depth-12 Random Forest weighted with balanced_subsample.",
+            "random_forest", "classification", "Random Forest (balanced_subsample)", "RandomForest",
+            "rf_clf_model.joblib", "Run1_Tuned_RF",
+            "300-tree depth-12 Random Forest weighted with balanced_subsample.",
         ),
         ModelSpec(
-            model_id="mlp",
-            task="classification",
-            display_name="MLP Neural Classifier",
-            model_family="MLP",
-            artifact_filename="mlp_clf_model.joblib",
-            log_run_id="Run1_Tuned_MLP",
-            description="Scaled 128-unit ReLU neural network trained with L2 alpha=0.5.",
+            "mlp", "classification", "MLP Neural Classifier", "MLP",
+            "mlp_clf_model.joblib", "Run1_Tuned_MLP",
+            "Scaled 128-unit ReLU neural network trained with L2 alpha=0.5.",
         ),
         ModelSpec(
-            model_id="mlp_tabm",
-            task="classification",
-            display_name="TabM + PLR Neural Network (k=16)",
-            model_family="MLP",
-            artifact_filename="mlp_tabm_clf_model.joblib",
-            log_run_id="Run2_ColabOptuna_TabM_PLR",
-            description="ICLR 2025 BatchEnsemble MLP (k=24) with Periodic PLR embeddings, RealMLPScaler, and SWA.",
+            "bagging", "classification", "Bagged Decision Trees", "Bagging",
+            "bagging_clf_model.joblib", "Run1_Tuned_Bagging",
+            "200 depth-10 decision trees aggregated via subsampled bootstrap bagging.",
         ),
         ModelSpec(
-            model_id="bagging",
-            task="classification",
-            display_name="Bagged Decision Trees",
-            model_family="Bagging",
-            artifact_filename="bagging_clf_model.joblib",
-            log_run_id="Run1_Tuned_Bagging",
-            description="200 depth-10 decision trees aggregated via subsampled bootstrap bagging.",
+            "logreg", "classification", "Logistic Regression (L2)", "LogReg",
+            "logreg_clf_model.joblib", "Run1_Tuned_LogReg",
+            "Scaled linear logistic classifier (C=10, no ArrivalDateYear).",
         ),
         ModelSpec(
-            model_id="logreg",
-            task="classification",
-            display_name="Logistic Regression (L2)",
-            model_family="LogReg",
-            artifact_filename="logreg_clf_model.joblib",
-            log_run_id="Run1_Tuned_LogReg",
-            description="Scaled linear logistic classifier (C=10, no ArrivalDateYear).",
-        ),
-        ModelSpec(
-            model_id="knn",
-            task="classification",
-            display_name="K-Nearest Neighbors (k=101)",
-            model_family="KNN",
-            artifact_filename="knn_clf_model.joblib",
-            log_run_id="Run1_Tuned_KNN",
-            description="Distance-weighted Manhattan k-NN classifier on scaled booking features.",
+            "knn", "classification", "K-Nearest Neighbors (k=101)", "KNN",
+            "knn_clf_model.joblib", "Run1_Tuned_KNN",
+            "Distance-weighted Manhattan k-NN classifier on scaled booking features.",
         ),
     ),
     "clustering": (
         ModelSpec(
-            model_id="kmeans",
-            task="clustering",
-            display_name="K-Means (k=6, PCA 90%)",
-            model_family="KMeans",
-            artifact_filename="kmeans_champion_model.joblib",
-            log_run_id="Run1_Tuned_KMeans",
-            description="6 granular unsupervised booking clusters fit on PCA 90% (9 components).",
+            "kmeans", "clustering", "K-Means (k=6, PCA 90%)", "KMeans",
+            "kmeans_champion_model.joblib", "Run1_Tuned_KMeans",
+            "6 granular unsupervised booking clusters fit on PCA 90% (9 components).",
             is_champion=True,
         ),
         ModelSpec(
-            model_id="gmm",
-            task="clustering",
-            display_name="Gaussian Mixture (k=3, tied PCA 90%)",
-            model_family="GMM",
-            artifact_filename="gmm_champion_model.joblib",
-            log_run_id="Run1_Tuned_GMM",
-            description="3 soft-assignment macro segments with tied covariance matrices on PCA 90%.",
-        ),
-        ModelSpec(
-            model_id="emeans",
-            task="clustering",
-            display_name="EMeans EMA Clustering (k=2, PCA 90%)",
-            model_family="EMeans",
-            artifact_filename="emeans_model.joblib",
-            log_run_id="Run1_Tuned_EMeans",
-            description="Custom mini-batch exponential moving average centroid clustering (cosine LR).",
+            "gmm", "clustering", "Gaussian Mixture (k=3, tied PCA 90%)", "GMM",
+            "gmm_champion_model.joblib", "Run1_Tuned_GMM",
+            "3 soft-assignment macro segments with tied covariance matrices on PCA 90%.",
         ),
     ),
 }
 
+_METRIC_COLS = {
+    "regression": {"mae": "test_mae", "rmse": "test_rmse", "r2": "test_r2"},
+    "classification": {
+        "accuracy": "test_accuracy",
+        "balanced_accuracy": "test_balanced_accuracy",
+        "precision": "test_precision",
+        "recall": "test_recall",
+        "f1": "test_f1",
+        "roc_auc": "test_roc_auc",
+        "pr_auc": "test_pr_auc",
+    },
+    "clustering": {
+        "n_clusters": "n_clusters",
+        "silhouette": "silhouette",
+        "davies_bouldin": "davies_bouldin",
+        "calinski_harabasz": "calinski_harabasz",
+    },
+}
 
-def get_models(task: str) -> list[ModelSpec]:
-    if task not in MODEL_REGISTRY:
-        raise KeyError(f"Unknown task: {task}")
+
+def get_models(task):
     return list(MODEL_REGISTRY[task])
 
 
-def get_model(task: str, model_id: str) -> ModelSpec:
-    for spec in get_models(task):
+def get_model(task, model_id):
+    for spec in MODEL_REGISTRY[task]:
         if spec.model_id == model_id:
             return spec
-    raise KeyError(f"Unknown model_id '{model_id}' for task '{task}'")
+    raise ValueError(f"Unknown model '{model_id}' for task '{task}'")
 
 
-def get_champion(task: str) -> ModelSpec:
-    specs = get_models(task)
-    return next((s for s in specs if s.is_champion), specs[0])
+def get_champion(task):
+    specs = MODEL_REGISTRY[task]
+    for spec in specs:
+        if spec.is_champion:
+            return spec
+    return specs[0]
 
 
-def get_artifact_path(spec: ModelSpec) -> Path:
+def get_artifact_path(spec):
     return get_artifacts_dir(spec.task) / spec.artifact_filename
 
 
-def _clean_float(val: Any) -> float | None:
-    if val is None or pd.isna(val):
-        return None
-    try:
-        return float(val)
-    except (TypeError, ValueError):
-        return None
-
-
-def get_model_metrics(task: str, model_id: str) -> dict[str, Any]:
+def get_model_metrics(task, model_id):
     spec = get_model(task, model_id)
-    metrics: dict[str, Any] = {}
+    metrics = {}
 
     log_path = get_tables_dir() / f"{task}_iteration_log.csv"
     if log_path.exists():
-        log_df = pd.read_csv(log_path)
-        sub = log_df[log_df["run_id"] == spec.log_run_id]
+        df = pd.read_csv(log_path)
+        sub = df[df["run_id"] == spec.log_run_id]
         if not sub.empty:
             row = sub.iloc[0]
-            if task == "regression":
-                raw = {"mae": row.get("test_mae"), "rmse": row.get("test_rmse"), "r2": row.get("test_r2")}
-            elif task == "classification":
-                raw = {
-                    "accuracy": row.get("test_accuracy"),
-                    "balanced_accuracy": row.get("test_balanced_accuracy"),
-                    "precision": row.get("test_precision"),
-                    "recall": row.get("test_recall"),
-                    "f1": row.get("test_f1"),
-                    "roc_auc": row.get("test_roc_auc"),
-                    "pr_auc": row.get("test_pr_auc"),
-                }
-            else:
-                raw = {
-                    "n_clusters": int(row["n_clusters"]) if pd.notna(row.get("n_clusters")) else None,
-                    "silhouette": row.get("silhouette"),
-                    "davies_bouldin": row.get("davies_bouldin"),
-                    "calinski_harabasz": row.get("calinski_harabasz"),
-                }
-            metrics.update({k: v for k, v in ((k, _clean_float(val)) for k, val in raw.items()) if v is not None})
+            for out_key, col in _METRIC_COLS[task].items():
+                val = row.get(col)
+                if pd.notna(val):
+                    if out_key == "n_clusters":
+                        metrics[out_key] = int(val)
+                    else:
+                        metrics[out_key] = float(val)
 
     if task == "clustering":
         audit_path = get_tables_dir() / "clustering_winner_audit.csv"
@@ -250,25 +169,14 @@ def get_model_metrics(task: str, model_id: str) -> dict[str, Any]:
             if not sub.empty:
                 r = sub.iloc[0]
                 for col in ("adr_spread_eur", "cancel_spread_pp", "mean_max_prob"):
-                    val = _clean_float(r.get(col))
-                    if val is not None:
-                        metrics[col] = val
+                    if pd.notna(r.get(col)):
+                        metrics[col] = float(r[col])
 
     json_path = get_outputs_dir(task) / "model_metrics.json"
     if json_path.exists():
-        saved = json.loads(json_path.read_text(encoding="utf-8"))
+        with open(json_path) as f:
+            saved = json.load(f)
         if isinstance(saved.get(model_id), dict):
             metrics.update(saved[model_id])
 
     return metrics
-
-
-__all__ = [
-    "MODEL_REGISTRY",
-    "ModelSpec",
-    "get_artifact_path",
-    "get_champion",
-    "get_model",
-    "get_model_metrics",
-    "get_models",
-]

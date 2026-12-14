@@ -72,8 +72,8 @@ def test_registry_and_metrics_lookup() -> None:
     assert get_champion("classification").model_id == "xgboost_balanced"
     assert get_champion("clustering").model_id == "kmeans"
     assert len(get_models("regression")) == 5
-    assert len(get_models("classification")) == 8
-    assert len(get_models("clustering")) == 3
+    assert len(get_models("classification")) == 7
+    assert len(get_models("clustering")) == 2
 
     reg_metrics = get_model_metrics("regression", "ridge")
     assert "r2" in reg_metrics and reg_metrics["r2"] > 0.65
@@ -81,7 +81,7 @@ def test_registry_and_metrics_lookup() -> None:
 
 def test_saved_artifacts_predict_across_champions_and_alternatives() -> None:
     rows = artifact_status()
-    assert len(rows) == 16
+    assert len(rows) == 14
     assert all(r["exists"] for r in rows)
 
     booking = _sample_booking()
@@ -89,17 +89,15 @@ def test_saved_artifacts_predict_across_champions_and_alternatives() -> None:
         adr = predict_adr(booking, model_id=mid)
         assert np.isfinite(adr) and adr >= 0.0
 
-    for cid in ("xgboost_balanced", "xgboost_calibrated", "mlp_tabm", "logreg", "random_forest"):
+    for cid in ("xgboost_balanced", "xgboost_calibrated", "logreg", "random_forest"):
         clf_res = predict_cancellation(booking, threshold=0.50, model_id=cid)
         assert 0.0 <= clf_res["probability"] <= 1.0
         assert clf_res["prediction"] in (0, 1)
 
     km_seg = predict_segment(booking, model_id="kmeans")
     gmm_seg = predict_segment(booking, model_id="gmm")
-    em_seg = predict_segment(booking, model_id="emeans")
     assert 0 <= km_seg["cluster_id"] < 6
     assert 0 <= gmm_seg["cluster_id"] < 3
-    assert 0 <= em_seg["cluster_id"] < 2
     assert np.isclose(sum(gmm_seg["probabilities"]), 1.0, atol=1e-5)
 
 
@@ -139,10 +137,10 @@ def test_streamlit_dynamic_model_selection_and_audit() -> None:
     assert not at.exception
     assert len(at.metric) == 2
 
-    # Clustering explorer: switching to emeans works
+    # Clustering explorer: switching to gmm works
     at.switch_page("views/clustering_explorer.py").run()
     assert not at.exception
-    at.selectbox(key="clust_selected_model").select("emeans").run()
+    at.selectbox(key="clust_selected_model").select("gmm").run()
     assert not at.exception
 
     # Leakage audit: two separate schema tables with zero missing cells

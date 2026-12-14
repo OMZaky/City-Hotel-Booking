@@ -32,7 +32,13 @@ token*.json
 /outputs/**
 !/outputs/**/
 !/outputs/**/.gitkeep
+!/outputs/clustering/kmeans_profiles.csv
+!/outputs/clustering/gmm_profiles.csv
 *.joblib
+!/artifacts/regression/hybrid_ridge_xgb_model.joblib
+!/artifacts/classification/xgboost_champion_model.joblib
+!/artifacts/clustering/kmeans_champion_model.joblib
+!/artifacts/clustering/gmm_champion_model.joblib
 *.pkl
 *.pickle
 *.onnx

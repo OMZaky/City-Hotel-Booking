@@ -1,5 +1,3 @@
-"""Guest segmentation and clustering explorer page."""
-
 import pandas as pd
 import streamlit as st
 
@@ -13,6 +11,11 @@ from common import (
 from hotel_ml.config import get_outputs_dir
 from hotel_ml.inference import get_segment_label, predict_segment
 from hotel_ml.registry import get_model_metrics
+
+
+def _cluster_tag(c):
+    return f"Cluster {int(c)}"
+
 
 st.caption("Assign a booking to a guest cluster and explore segment profiles.")
 
@@ -33,9 +36,12 @@ with result_col.container(border=True):
         res = predict_segment(booking_df, model_id=spec.model_id, model=model)
         cid = int(res["cluster_id"])
         sil_val = get_model_metrics("clustering", spec.model_id).get("silhouette")
+        caption_txt = spec.display_name
+        if sil_val is not None:
+            caption_txt = f"{spec.display_name} · Silhouette {sil_val:.4f}"
 
         with st.container(border=True):
-            st.caption(spec.display_name + (f" · Silhouette {sil_val:.4f}" if sil_val is not None else ""))
+            st.caption(caption_txt)
             st.markdown(f"**Cluster {cid}: {res['segment_name']}**")
             if prof_df is not None and (prof_df["cluster"] == cid).any():
                 row = prof_df.loc[prof_df["cluster"] == cid].iloc[0]
@@ -51,13 +57,17 @@ with result_col.container(border=True):
             else:
                 st.badge(f"{conf:.1%} posterior confidence", icon=":material/verified:", color="blue")
 
-            probs_df = pd.DataFrame(
-                {
-                    "segment": [f"Cluster {i}" for i in range(len(res["probabilities"]))],
-                    "full_name": [get_segment_label(spec.model_id, i) for i in range(len(res["probabilities"]))],
-                    "probability_pct": [round(p * 100.0, 2) for p in res["probabilities"]],
-                }
-            )
+            segments, full_names, pct_vals = [], [], []
+            for i, p in enumerate(res["probabilities"]):
+                segments.append(f"Cluster {i}")
+                full_names.append(get_segment_label(spec.model_id, i))
+                pct_vals.append(round(p * 100.0, 2))
+
+            probs_df = pd.DataFrame({
+                "segment": segments,
+                "full_name": full_names,
+                "probability_pct": pct_vals,
+            })
             bar_chart(
                 probs_df,
                 x="probability_pct",
@@ -73,7 +83,7 @@ with result_col.container(border=True):
 if prof_df is not None:
     st.subheader(f"{spec.display_name} segment profiles", icon=":material/groups:")
     prof_chart = prof_df.copy()
-    prof_chart["cluster_label"] = prof_chart["cluster"].map(lambda c: f"Cluster {int(c)}")
+    prof_chart["cluster_label"] = prof_chart["cluster"].map(_cluster_tag)
     prof_chart["cancel_pct"] = (prof_chart["posthoc_cancel_rate"] * 100.0).round(2)
 
     ch1, ch2 = st.columns(2)
@@ -100,11 +110,11 @@ if prof_df is not None:
         )
 
     prof_disp = prof_df.copy()
-    prof_disp.insert(
-        1,
-        "segment_name",
-        prof_disp["cluster"].map(lambda c: get_segment_label(spec.model_id, int(c))),
-    )
+    seg_names = []
+    for c in prof_disp["cluster"]:
+        seg_names.append(get_segment_label(spec.model_id, int(c)))
+    prof_disp.insert(1, "segment_name", seg_names)
+
     with st.container(border=True):
         st.dataframe(
             prof_disp,

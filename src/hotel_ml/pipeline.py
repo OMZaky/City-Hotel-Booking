@@ -1,8 +1,3 @@
-from __future__ import annotations
-
-from collections.abc import Iterable, Mapping
-from typing import Any
-
 from hotel_ml.classification import train_classification_models
 from hotel_ml.clustering import train_clustering_models
 from hotel_ml.config import resolve_path
@@ -11,49 +6,45 @@ from hotel_ml.registry import get_champion, get_models
 from hotel_ml.regression import train_regression_models
 
 
-def _resolve_task_models(task: str, models: str | Iterable[str] | Mapping[str, Iterable[str]]) -> list[str]:
-    valid_ids = [s.model_id for s in get_models(task)]
-    if isinstance(models, Mapping):
+def _resolve_task_models(task, models):
+    valid = []
+    for s in get_models(task):
+        valid.append(s.model_id)
+
+    chosen = []
+    if isinstance(models, dict):
         chosen = list(models.get(task, []))
+    elif models == "all":
+        chosen = valid
+    elif models == "champions":
+        chosen = [get_champion(task).model_id]
     elif isinstance(models, str):
-        if models == "all":
-            chosen = valid_ids
-        elif models == "champions":
-            chosen = [get_champion(task).model_id]
-        else:
-            chosen = [m.strip() for m in models.split(",") if m.strip() in valid_ids]
+        for item in models.split(","):
+            name = item.strip()
+            if name in valid:
+                chosen.append(name)
     else:
-        chosen = [m for m in models if m in valid_ids]
+        for m in models:
+            if m in valid:
+                chosen.append(m)
 
-    return chosen or [get_champion(task).model_id]
+    if not chosen:
+        return [get_champion(task).model_id]
+    return chosen
 
 
-def run_all(
-    tasks: Iterable[str] = ("regression", "classification", "clustering"),
-    *,
-    models: str | Iterable[str] | Mapping[str, Iterable[str]] = "champions",
-    regenerate_data: bool = False,
-) -> dict[str, Any]:
-    processed_h2 = resolve_path("data/processed/H2.csv")
-    if regenerate_data or not processed_h2.exists():
+def run_all(tasks=("regression", "classification", "clustering"), models="champions", regenerate_data=False):
+    if regenerate_data or not resolve_path("data/processed/H2.csv").exists():
         regenerate_processed_datasets(write_csvs=True)
 
-    results: dict[str, Any] = {}
-    task_set = list(tasks)
-    if "regression" in task_set:
-        results["regression"] = train_regression_models(_resolve_task_models("regression", models))
-    if "classification" in task_set:
-        results["classification"] = train_classification_models(
-            _resolve_task_models("classification", models)
-        )
-    if "clustering" in task_set:
-        results["clustering"] = train_clustering_models(_resolve_task_models("clustering", models))
+    trainers = {
+        "regression": train_regression_models,
+        "classification": train_classification_models,
+        "clustering": train_clustering_models,
+    }
+    results = {}
+    for task in tasks:
+        if task in trainers:
+            selected = _resolve_task_models(task, models)
+            results[task] = trainers[task](selected)
     return results
-
-
-__all__ = [
-    "run_all",
-    "train_classification_models",
-    "train_clustering_models",
-    "train_regression_models",
-]

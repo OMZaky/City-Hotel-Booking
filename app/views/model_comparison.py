@@ -1,5 +1,3 @@
-"""Model comparison across regression, classification, clustering, and PCA/LDA."""
-
 import pandas as pd
 import streamlit as st
 
@@ -26,17 +24,26 @@ view = st.segmented_control(
 active_view = view or "Regression (ADR)"
 
 
-def _default_families(task: str, available: list[str]) -> list[str]:
-    reg_fams = {s.model_family for s in get_models(task)}
-    matched = [f for f in available if f in reg_fams]
+def _default_families(task, available):
+    reg_fams = set()
+    for s in get_models(task):
+        reg_fams.add(s.model_family)
+
+    matched = []
+    for f in available:
+        if f in reg_fams:
+            matched.append(f)
     return matched or available
 
 
-def _status_labels(df: pd.DataFrame, champ_run_id: str) -> pd.Series:
-    return df.apply(
-        lambda r: "Champion" if r["run_id"] == champ_run_id else clean_decision_label(r["decision"]),
-        axis=1,
-    )
+def _status_labels(df, champ_run_id):
+    labels = []
+    for _, r in df.iterrows():
+        if r["run_id"] == champ_run_id:
+            labels.append("Champion")
+        else:
+            labels.append(clean_decision_label(r["decision"]))
+    return labels
 
 
 if active_view == "Regression (ADR)":
@@ -238,52 +245,50 @@ elif active_view == "Clustering (Segments)":
             )
 
 else:
-    dr_summary = pd.DataFrame(
-        [
-            {
-                "task": "Regression Ridge",
-                "without_dr": "Val R2 0.5477",
-                "with_pca": "Val R2 0.5179 (PCA 95%)",
-                "with_lda": "n/a",
-                "takeaway": "PCA drops high-variance price signals",
-            },
-            {
-                "task": "Classification XGBoost",
-                "without_dr": "Val AUC 0.7018",
-                "with_pca": "Val AUC 0.6047 (PCA 95%)",
-                "with_lda": "Val AUC 0.6447 (LDA 1D)",
-                "takeaway": "Original tree features clearly win",
-            },
-            {
-                "task": "Classification MLP",
-                "without_dr": "Val AUC 0.6494",
-                "with_pca": "Val AUC 0.6103 (PCA 95%)",
-                "with_lda": "Val AUC 0.6531 (3.8x faster)",
-                "takeaway": "Supervised LDA 1D beats raw features for MLP",
-            },
-            {
-                "task": "Classification KNN",
-                "without_dr": "Val AUC 0.5967",
-                "with_pca": "Val AUC 0.5570 (PCA 95%)",
-                "with_lda": "Val AUC 0.5918 (6.7x faster)",
-                "takeaway": "LDA retains ranking with 6.7x speedup",
-            },
-            {
-                "task": "Clustering K-Means",
-                "without_dr": "Sil 0.1915 (34D)",
-                "with_pca": "Sil 0.2076 (PCA 90%, 9 PCs)",
-                "with_lda": "n/a (unsupervised)",
-                "takeaway": "PCA 90% denoises Euclidean distances",
-            },
-            {
-                "task": "Clustering GMM",
-                "without_dr": "Sil 0.1814 (34D)",
-                "with_pca": "Sil 0.2087 (PCA 90%, 9 PCs)",
-                "with_lda": "n/a (unsupervised)",
-                "takeaway": "Enables stable tied Gaussian covariances",
-            },
-        ]
-    )
+    dr_summary = pd.DataFrame([
+        {
+            "task": "Regression Ridge",
+            "without_dr": "Val R2 0.5477",
+            "with_pca": "Val R2 0.5179 (PCA 95%)",
+            "with_lda": "n/a",
+            "takeaway": "PCA drops high-variance price signals",
+        },
+        {
+            "task": "Classification XGBoost",
+            "without_dr": "Val AUC 0.7018",
+            "with_pca": "Val AUC 0.6047 (PCA 95%)",
+            "with_lda": "Val AUC 0.6447 (LDA 1D)",
+            "takeaway": "Original tree features clearly win",
+        },
+        {
+            "task": "Classification MLP",
+            "without_dr": "Val AUC 0.6494",
+            "with_pca": "Val AUC 0.6103 (PCA 95%)",
+            "with_lda": "Val AUC 0.6531 (3.8x faster)",
+            "takeaway": "Supervised LDA 1D beats raw features for MLP",
+        },
+        {
+            "task": "Classification KNN",
+            "without_dr": "Val AUC 0.5967",
+            "with_pca": "Val AUC 0.5570 (PCA 95%)",
+            "with_lda": "Val AUC 0.5918 (6.7x faster)",
+            "takeaway": "LDA retains ranking with 6.7x speedup",
+        },
+        {
+            "task": "Clustering K-Means",
+            "without_dr": "Sil 0.1915 (34D)",
+            "with_pca": "Sil 0.2076 (PCA 90%, 9 PCs)",
+            "with_lda": "n/a (unsupervised)",
+            "takeaway": "PCA 90% denoises Euclidean distances",
+        },
+        {
+            "task": "Clustering GMM",
+            "without_dr": "Sil 0.1814 (34D)",
+            "with_pca": "Sil 0.2087 (PCA 90%, 9 PCs)",
+            "with_lda": "n/a (unsupervised)",
+            "takeaway": "Enables stable tied Gaussian covariances",
+        },
+    ])
     with st.container(border=True):
         st.markdown("**Dimensionality reduction synthesis across tasks**")
         st.caption("Summary of PCA (unsupervised variance) and LDA (supervised class projection) trade-offs.")

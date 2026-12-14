@@ -1,5 +1,3 @@
-"""Multipage Streamlit app for the City Hotel (H2) ML project."""
-
 import streamlit as st
 
 from common import TABLES_DIR, load_json_cached
@@ -28,8 +26,12 @@ current_page = st.navigation(pages, position="sidebar")
 
 with st.sidebar:
     records = artifact_status()
-    ready_count = sum(1 for r in records if r["exists"])
+    ready_count = 0
+    for r in records:
+        if r["exists"]:
+            ready_count += 1
     total_count = len(records)
+
     if total_count > 0 and ready_count == total_count:
         st.badge(f"{ready_count}/{total_count} models ready", icon=":material/check_circle:", color="green")
     else:
@@ -37,7 +39,10 @@ with st.sidebar:
 
     audit_summary = load_json_cached(str(TABLES_DIR / "data_quality_audit_summary.json")) or {}
     cleaned_rows = audit_summary.get("cleaning_audit", {}).get("cleaned_rows")
-    rows_text = f"{int(cleaned_rows):,}" if cleaned_rows is not None else "n/a"
+    if cleaned_rows is not None:
+        rows_text = f"{int(cleaned_rows):,}"
+    else:
+        rows_text = "n/a"
     st.caption(f"City Hotel (H2) · {rows_text} valid bookings")
 
 st.title(current_page.title, icon=current_page.icon, anchor=False)

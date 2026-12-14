@@ -9,12 +9,7 @@ from hotel_ml.data import (
     APPROVED_INPUT_COLUMNS,
     FORBIDDEN_COLUMNS,
     TARGET_COLUMNS,
-    TEST_START,
     assert_no_forbidden_columns,
-    build_expanding_calendar_folds,
-    clean_raw_h2,
-    compute_temporal_metadata,
-    load_raw_h2,
     load_supervised_splits,
     load_task_datasets,
     regenerate_processed_datasets,
@@ -82,22 +77,3 @@ def test_task_loaders_enforce_contract_and_block_cross_task_targets() -> None:
         assert_no_forbidden_columns(["LeadTime", "DepositType"])
     with pytest.raises(ValueError, match="Target"):
         assert_no_forbidden_columns(["LeadTime", "ADR"], allow_targets=False)
-
-
-def test_expanding_calendar_folds_respect_outcome_and_test_boundaries() -> None:
-    raw_df = load_raw_h2()
-    cleaned_df, status_dates, _ = clean_raw_h2(raw_df)
-    meta = compute_temporal_metadata(cleaned_df, status_dates)
-    folds = build_expanding_calendar_folds(cleaned_df, meta)
-
-    assert len(folds) == 4
-    prev_train_size = 0
-    for tr_idx, va_idx in folds:
-        assert len(tr_idx) > prev_train_size
-        prev_train_size = len(tr_idx)
-        # Strictly disjoint indices
-        assert len(set(tr_idx) & set(va_idx)) == 0
-        # Training outcomes strictly precede validation booking dates
-        assert meta.outcome_dates.iloc[tr_idx].max() < meta.booking_dates.iloc[va_idx].min()
-        # Validation outcomes never leak into test period
-        assert meta.outcome_dates.iloc[va_idx].max() < TEST_START

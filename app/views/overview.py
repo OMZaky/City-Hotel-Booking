@@ -1,5 +1,3 @@
-"""Overview and exploratory data analysis page."""
-
 import streamlit as st
 
 from common import TABLES_DIR, load_csv_cached, load_json_cached, show_figure
@@ -12,6 +10,11 @@ SPLIT_LABELS = {
     "test": "Test",
 }
 
+
+def _split_label(s):
+    return SPLIT_LABELS.get(str(s), str(s))
+
+
 st.caption("Chronological dataset scope, split checks, and training-only exploratory plots for City Hotel (H2).")
 
 audit_summary = load_json_cached(str(TABLES_DIR / "data_quality_audit_summary.json")) or {}
@@ -23,10 +26,30 @@ cleaned_rows = clean_audit.get("cleaned_rows")
 removed_rows = clean_audit.get("total_removed")
 test_rows = split_audit.get("test_rows")
 
+if raw_rows is not None:
+    raw_text = f"{int(raw_rows):,}"
+else:
+    raw_text = "n/a"
+
+if cleaned_rows is not None:
+    cleaned_text = f"{int(cleaned_rows):,}"
+else:
+    cleaned_text = "n/a"
+
+if removed_rows is not None:
+    cleaned_delta = f"-{int(removed_rows):,} invalid rows"
+else:
+    cleaned_delta = "Validated scope"
+
+if test_rows is not None:
+    test_text = f"{int(test_rows):,}"
+else:
+    test_text = "n/a"
+
 with st.grid(4):
     st.metric(
         "Raw H2 bookings",
-        f"{int(raw_rows):,}" if raw_rows is not None else "n/a",
+        raw_text,
         delta="Full hotel subset",
         delta_color="off",
         border=True,
@@ -34,8 +57,8 @@ with st.grid(4):
     )
     st.metric(
         "Cleaned bookings",
-        f"{int(cleaned_rows):,}" if cleaned_rows is not None else "n/a",
-        delta=f"-{int(removed_rows):,} invalid rows" if removed_rows is not None else "Validated scope",
+        cleaned_text,
+        delta=cleaned_delta,
         delta_color="off",
         border=True,
         height="stretch",
@@ -50,7 +73,7 @@ with st.grid(4):
     )
     st.metric(
         "Chronological test rows",
-        f"{int(test_rows):,}" if test_rows is not None else "n/a",
+        test_text,
         delta="2017 booking holdout",
         delta_color="off",
         border=True,
@@ -60,7 +83,7 @@ with st.grid(4):
 splits_df = load_csv_cached(str(TABLES_DIR / "data_quality_split_diagnostics.csv"))
 if splits_df is not None:
     display_splits = splits_df.copy()
-    display_splits["split"] = display_splits["split"].map(lambda s: SPLIT_LABELS.get(str(s), str(s)))
+    display_splits["split"] = display_splits["split"].map(_split_label)
     with st.container(border=True):
         st.subheader("Chronological splits and feature drift", icon=":material/date_range:")
         st.caption("Booking-date cutoffs prevent overlap between training and test periods.")
