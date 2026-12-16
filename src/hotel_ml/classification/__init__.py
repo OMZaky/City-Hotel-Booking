@@ -1,4 +1,4 @@
-"""Cancellation classifiers (bagging, logreg, mlp), scripted from notebooks/classification.
+"""Cancellation classifiers (xgboost_balanced, bagging, logreg, mlp, knn), scripted from notebooks/classification.
 
 Same recipe as the notebooks: one-hot the categoricals, scale everything, fit the model.
 The year is dropped, so arrival timing comes from the month (plus week number and day).
@@ -54,8 +54,14 @@ def train_and_save(model_id, pipe):
     return {"metrics": metrics, "artifact": str(art_path)}
 
 
-def train_classification_models(model_ids=("bagging", "logreg", "mlp")):
-    from hotel_ml.classification import bagging, logreg, mlp
+def train_classification_models(model_ids=("xgboost_balanced", "bagging", "logreg", "mlp", "knn")):
+    from hotel_ml.classification import bagging, knn, logreg, mlp, xgboost
 
-    builders = {"bagging": bagging.build, "logreg": logreg.build, "mlp": mlp.build}
+    builders = {
+        "xgboost_balanced": xgboost.build_xgboost,
+        "bagging": bagging.build,
+        "logreg": logreg.build,
+        "mlp": mlp.build,
+        "knn": knn.build_knn,
+    }
     return {mid: train_and_save(mid, builders[mid]()) for mid in model_ids}

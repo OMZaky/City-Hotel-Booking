@@ -49,6 +49,12 @@ MODEL_REGISTRY = {
     ),
     "classification": (
         ModelSpec(
+            "xgboost_balanced", "classification", "XGBoost Run 2 Balanced (spw=1.41)", "XGBoost",
+            "xgboost_champion_model.joblib", "Run2_Tuned_XGB_Balanced",
+            "Slow-LR regularized XGBoost with class-balanced scale_pos_weight for strong recall.",
+            is_champion=True,
+        ),
+        ModelSpec(
             "bagging", "classification", "Bagged Decision Trees", "Bagging",
             "bagging_clf_model.joblib", "",
             "100 bagged decision trees (max_samples=0.5), month instead of year.",
@@ -57,12 +63,16 @@ MODEL_REGISTRY = {
             "logreg", "classification", "Logistic Regression (L1)", "LogReg",
             "logreg_clf_model.joblib", "",
             "Scaled logistic regression (C=1, L1 penalty), month instead of year.",
-            is_champion=True,
         ),
         ModelSpec(
             "mlp", "classification", "MLP Neural Classifier", "MLP",
             "mlp_clf_model.joblib", "",
             "Scaled (128, 64) ReLU neural network (alpha=1e-4, lr=0.01), month instead of year.",
+        ),
+        ModelSpec(
+            "knn", "classification", "K-Nearest Neighbors (k=101)", "KNN",
+            "knn_clf_model.joblib", "Run1_Tuned_KNN",
+            "Distance-weighted Manhattan k-NN classifier on scaled booking features.",
         ),
     ),
     "clustering": (
