@@ -19,9 +19,11 @@ features:
   min_agent_frequency: 50
 
 models:
+  - xgboost
   - bagging
   - logreg
   - mlp
+  - knn
 
 tuning:
   strategy: "randomized"
