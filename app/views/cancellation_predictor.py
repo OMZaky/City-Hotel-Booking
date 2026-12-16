@@ -68,12 +68,9 @@ with result_col.container(border=True):
         metrics = get_model_metrics("classification", spec.model_id)
         roc_val = metrics.get("roc_auc")
         pr_val = metrics.get("pr_auc")
-        ece_val = metrics.get("ece_10bin")
         bal_acc = metrics.get("balanced_accuracy")
 
-        if ece_val is not None and spec.model_id == "xgboost_calibrated":
-            sub_delta = f"ECE {ece_val:.4f}"
-        elif pr_val is not None:
+        if pr_val is not None:
             sub_delta = f"PR-AUC {pr_val:.4f}"
         elif bal_acc is not None:
             sub_delta = f"BalAcc {bal_acc:.1%}"

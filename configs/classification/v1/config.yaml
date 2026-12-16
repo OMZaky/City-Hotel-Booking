@@ -19,11 +19,8 @@ features:
   min_agent_frequency: 50
 
 models:
-  - logistic_regression
   - bagging
-  - random_forest
-  - xgboost
-  - knn
+  - logreg
   - mlp
 
 tuning:
