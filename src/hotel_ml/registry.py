@@ -55,9 +55,9 @@ MODEL_REGISTRY = {
             is_champion=True,
         ),
         ModelSpec(
-            "bagging", "classification", "Bagged Decision Trees", "Bagging",
-            "bagging_clf_model.joblib", "",
-            "100 bagged decision trees (max_samples=0.5), month instead of year.",
+            "random_forest", "classification", "Random Forest Classifier", "RandomForest",
+            "rf_clf_model.joblib", "",
+            "200-tree random forest (half the features per split), month instead of year.",
         ),
         ModelSpec(
             "logreg", "classification", "Logistic Regression (L1)", "LogReg",
