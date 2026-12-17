@@ -75,18 +75,18 @@ MODEL_REGISTRY = {
             "Distance-weighted Manhattan k-NN classifier on scaled booking features.",
         ),
     ),
-    "clustering": (
-        ModelSpec(
-            "kmeans", "clustering", "K-Means (k=6, PCA 90%)", "KMeans",
-            "kmeans_champion_model.joblib", "Run1_Tuned_KMeans",
-            "6 granular unsupervised booking clusters fit on PCA 90% (9 components).",
+        "clustering": (
+            ModelSpec(
+            "kmeans", "clustering", "K-Means (k=4)", "KMeans",
+            "kmeans_champion_model.joblib", "",
+            "4 booking segments from LeadTime, Adults, Children (k chosen by the elbow method).",
             is_champion=True,
-        ),
-        ModelSpec(
-            "gmm", "clustering", "Gaussian Mixture (k=3, tied PCA 90%)", "GMM",
-            "gmm_champion_model.joblib", "Run1_Tuned_GMM",
-            "3 soft-assignment macro segments with tied covariance matrices on PCA 90%.",
-        ),
+            ),
+            ModelSpec(
+            "gmm", "clustering", "Gaussian Mixture (k=6, diag)", "GMM",
+            "gmm_champion_model.joblib", "",
+            "6 soft-assignment segments from LeadTime, Adults, Children (diagonal covariance).",
+                )       ,
     ),
 }
 

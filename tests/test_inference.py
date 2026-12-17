@@ -28,6 +28,7 @@ APP_PAGES = [
     "views/clustering_explorer.py",
     "views/artifacts_pipeline.py",
     "views/leakage_audit.py",
+    "views/adr_predictor_2.py",
 ]
 
 
@@ -96,8 +97,8 @@ def test_saved_artifacts_predict_across_champions_and_alternatives() -> None:
 
     km_seg = predict_segment(booking, model_id="kmeans")
     gmm_seg = predict_segment(booking, model_id="gmm")
-    assert 0 <= km_seg["cluster_id"] < 6
-    assert 0 <= gmm_seg["cluster_id"] < 3
+    assert 0 <= km_seg["cluster_id"] < 4
+    assert 0 <= gmm_seg["cluster_id"] < 6
     assert np.isclose(sum(gmm_seg["probabilities"]), 1.0, atol=1e-5)
 
 

@@ -15,6 +15,7 @@ pages = {
         st.Page("views/adr_predictor.py", title="ADR predictor", icon=":material/payments:", url_path="adr_predictor"),
         st.Page("views/cancellation_predictor.py", title="Cancellation predictor", icon=":material/event_busy:", url_path="cancellation_predictor"),
         st.Page("views/clustering_explorer.py", title="Clustering explorer", icon=":material/hub:", url_path="clustering_explorer"),
+        st.Page("views/adr_predictor_2.py", title="ADR predictor 2", icon=":material/payments:", url_path="adr_predictor_2"),
     ],
     "System": [
         st.Page("views/artifacts_pipeline.py", title="Artifacts and pipeline", icon=":material/model_training:", url_path="artifacts_pipeline"),

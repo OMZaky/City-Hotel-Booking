@@ -1,11 +1,14 @@
+
 from sklearn.cluster import KMeans
-from sklearn.decomposition import PCA
-from sklearn.pipeline import Pipeline
+
+from hotel_ml.clustering import RANDOM_STATE
 
 
-def build_kmeans(prep):
-    return Pipeline([
-        ("prep", prep),
-        ("pca", PCA(n_components=0.90, random_state=42)),
-        ("model", KMeans(n_clusters=6, n_init=10, random_state=42)),
-    ])
+def build():
+    return KMeans(n_clusters=4, init="random", n_init=10, random_state=RANDOM_STATE)
+
+
+if __name__ == "__main__":
+    from hotel_ml.clustering import train_and_save
+    pipe, metrics = train_and_save("kmeans", build())
+    print(metrics)
