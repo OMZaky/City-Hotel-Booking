@@ -1,21 +1,27 @@
-import numpy as np
+
 from sklearn.cluster import AgglomerativeClustering
-from sklearn.decomposition import PCA
-from sklearn.model_selection import StratifiedShuffleSplit
 
+from hotel_ml.clustering import FEATURES, RANDOM_STATE, build_preprocess
 from hotel_ml.evaluation import evaluate_clustering
-from hotel_ml.preprocessing import build_clustering_preprocessor
+
+SAMPLE_SIZE = 5_000
 
 
-def run_agglomerative(df, x_cluster, num_cols, cat_cols, bin_cols, log1p_cols, sample_n=5000):
-    seg_counts = df["MarketSegment"].value_counts()
-    rare = seg_counts[seg_counts < 10].index
-    strata = df["MarketSegment"].where(~df["MarketSegment"].isin(rare), "Other")
-    splitter = StratifiedShuffleSplit(n_splits=1, train_size=sample_n, random_state=42)
-    sample_idx, _ = next(splitter.split(df, strata))
+def build():
+    return AgglomerativeClustering(n_clusters=5, linkage="ward")
 
-    prep = build_clustering_preprocessor(num_cols, cat_cols, binary_cols=bin_cols, log1p_cols=log1p_cols, use_log1p=True)
-    x_sample = prep.fit_transform(x_cluster.iloc[np.sort(sample_idx)])
-    x_pca = PCA(n_components=0.90, random_state=42).fit_transform(x_sample)
-    labels = AgglomerativeClustering(n_clusters=6, linkage="ward").fit_predict(x_pca)
-    return evaluate_clustering(x_pca, labels, silhouette_sample_size=sample_n, random_state=42)
+
+def run(df):
+    sample = df.sample(n=min(SAMPLE_SIZE, len(df)), random_state=RANDOM_STATE)
+    X = build_preprocess().fit_transform(sample[FEATURES])
+    labels = build().fit_predict(X)
+    return evaluate_clustering(X, labels,
+                               silhouette_sample_size=len(X),
+                               random_state=RANDOM_STATE)
+
+
+if __name__ == "__main__":
+    from hotel_ml.clustering import load_final_train, save_metrics
+    metrics = run(load_final_train())
+    save_metrics("agglomerative", metrics)
+    print(metrics)

@@ -2,51 +2,58 @@
 task: "clustering"
 random_state: 42
 
-# Strictly booking-time attributes; IsCanceled, ADR, and post-booking fields are NEVER inputs.
+# Only 3 booking-time features (chosen in clustering_experiments.ipynb).
+# IsCanceled and ADR are NEVER inputs; they are only used afterwards to describe the clusters.
 features:
   numerical:
     - LeadTime
-    - StaysInWeekendNights
-    - StaysInWeekNights
     - Adults
     - Children
-    - Babies
-  log1p_numerical:
-    - LeadTime
-    - StaysInWeekendNights
-    - StaysInWeekNights
-  binary:
-    - HasCompany
-  categorical:
-    - Meal
-    - MarketSegment
-    - DistributionChannel
-    - ReservedRoomType
-    - CustomerType
+  log1p_numerical: []      # tested, rejected: it dissolves the early-planner segment
+  binary: []
+  categorical: []
+
+preprocessing:
+  impute: "median"
+  scale: "StandardScaler"
+  pca: false               # tested, not needed with 3 features
 
 data:
-  # K-Means & GMM use full cleaned H2 (78,676 rows); Agglomerative uses documented stratified sample
-  source: "data/processed/H2.csv"
-  agglomerative_sample_size: 5000
+  source: "data/processed/final_train.csv"   # train + validation, test months excluded
+  agglomerative_sample_size: 5000            # random sample, O(n^2) memory
   silhouette_sample_size: 10000
 
+# Tuning rules: k >= 3 and smallest cluster >= 1%
 algorithms:
   kmeans:
     baseline:
       n_clusters: 4
-      use_log1p: false
-    search_k: [2, 3, 4, 5, 6, 7, 8]
+      init: "k-means++"
+    search_k: [2, 3, 4, 5, 6, 7, 8, 9, 10]
+    selection: "elbow method on inertia"
+    tuned:
+      n_clusters: 4
+      init: "random"      # tied with k-means++ at k=4
+      n_init: 10
+  gmm:
+    baseline:
+      n_components: 4
+      covariance_type: "full"
+      reg_covar: 0.001
+    search_k: [2, 3, 4, 5, 6, 7, 8, 9, 10]
+    search_covariance: ["full", "tied", "diag", "spherical"]
+    selection: "best silhouette that passes the rules"
+    tuned:
+      n_components: 6
+      covariance_type: "diag"
+      reg_covar: 0.001
   agglomerative:
     baseline:
       n_clusters: 4
       linkage: "ward"
-      use_log1p: false
-    search_k: [2, 3, 4, 5, 6, 7, 8]
-    search_linkage: ["ward", "average", "complete"]
-  gmm:
-    baseline:
-      n_components: 4
-      covariance_type: "diag"
-      use_log1p: false
-    search_k: [2, 3, 4, 5, 6, 7, 8]
-    search_covariance: ["diag", "tied", "full"]
+    search_k: [2, 3, 4, 5, 6, 7, 8, 9, 10]
+    search_linkage: ["ward", "complete", "average"]
+    selection: "best silhouette that passes the rules"
+    tuned:
+      n_clusters: 5
+      linkage: "ward"

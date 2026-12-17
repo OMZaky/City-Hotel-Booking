@@ -128,8 +128,7 @@ if prof_df is not None:
                 "median_lead_time": st.column_config.NumberColumn("Median lead", format="%.0f d"),
                 "median_nights": st.column_config.NumberColumn("Median nights", format="%.0f"),
                 "mean_adults": st.column_config.NumberColumn("Mean adults", format="%.2f"),
-                "has_company_rate": st.column_config.NumberColumn("Company rate", format="percent"),
-                "has_kids_rate": st.column_config.NumberColumn("Kids rate", format="percent"),
+                "mean_children": st.column_config.NumberColumn("Mean children", format="%.2f"),
                 "top_market_segment": "Top market segment",
                 "top_customer_type": "Top customer type",
                 "top_meal": "Top meal",
@@ -141,15 +140,16 @@ if prof_df is not None:
         )
 
 fig_a, fig_b = st.columns(2)
+fig_a, fig_b = st.columns(2)
 with fig_a.container(border=True, height="stretch"):
     show_figure(
         "clust_kmeans_pca2d.png",
-        "K-Means 2D PCA cluster projection",
-        alt="2D PCA projection showing separation across the 6 K-Means segments",
+        "K-Means (k=4) 2D PCA projection",
+        alt="2D PCA projection of the 4 K-Means segments",
     )
 with fig_b.container(border=True, height="stretch"):
     show_figure(
         "clust_agg_dendrogram.png",
-        "Agglomerative Ward dendrogram (5,000 stratified bookings)",
-        alt="Ward linkage dendrogram showing separation into 3 macro and 6 granular groups",
+        "Agglomerative Ward dendrogram (2,000-booking sample, cut at k=5)",
+        alt="Ward linkage dendrogram with the cut line at 5 clusters",
     )

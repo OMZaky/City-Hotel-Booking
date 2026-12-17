@@ -12,27 +12,24 @@ from hotel_ml.registry import (
     get_models,
 )
 
-CLUSTERING_COLUMNS = [
-    "LeadTime", "StaysInWeekendNights", "StaysInWeekNights", "Adults",
-    "HasCompany", "HasKids", "Meal", "MarketSegment",
-    "DistributionChannel", "ReservedRoomType", "CustomerType",
-]
+from hotel_ml.clustering import FEATURES as CLUSTERING_COLUMNS
+
 
 KMEANS_SEGMENT_LABELS = {
-    0: "Extended Stay & Family Vacations",
-    1: "Core Leisure OTA Couples",
-    2: "Premium 3-Adult Groups",
-    3: "Ultra-Advance Groups (High Cancel Risk)",
-    4: "Short-Notice Solo & Corporate",
-    5: "Standard Mid-Advance Couples",
+    0: "Families with Children",
+    1: "Solo Travellers",
+    2: "Online Couples",
+    3: "Early Planners & Groups (High Cancel Risk)",
 }
 
 GMM_SEGMENT_LABELS = {
-    0: "Short-Notice Solo & Corporate",
-    1: "Core Leisure Couples & Families",
-    2: "Ultra-Advance Groups (High Cancel Risk)",
+    0: "3-Adult Parties",
+    1: "Families with Children",
+    2: "Solo, Booked Ahead (Offline Agents)",
+    3: "Last-Minute Solo Travellers",
+    4: "Early Planners & Groups (High Cancel Risk)",
+    5: "Online Couples (Core)",
 }
-
 
 def build_booking_row(
     lead_time,
@@ -199,23 +196,17 @@ def predict_segment(booking_df, model_id=None, model=None):
     else:
         est = model
 
-    x_seg = booking_df.copy()
-    has_kids = (x_seg["Children"].fillna(0) + x_seg["Babies"].fillna(0)) > 0
-    x_seg["HasKids"] = has_kids.astype(int)
-    x_seg = x_seg[CLUSTERING_COLUMNS]
-
-    x_pca = est.named_steps["pca"].transform(est.named_steps["prep"].transform(x_seg))
-    model_step = est.named_steps["model"]
-    cluster_id = int(model_step.predict(x_pca)[0])
+    x_seg = booking_df[CLUSTERING_COLUMNS]
+    cluster_id = int(est.predict(x_seg)[0])
 
     result = {
         "model_id": chosen_id,
         "cluster_id": cluster_id,
         "segment_name": get_segment_label(chosen_id, cluster_id),
     }
-    if hasattr(model_step, "predict_proba"):
+    if hasattr(est.named_steps["model"], "predict_proba"):
         probs = []
-        for p in model_step.predict_proba(x_pca)[0]:
+        for p in est.predict_proba(x_seg)[0]:
             probs.append(float(p))
         result["probabilities"] = probs
         result["confidence"] = max(probs)

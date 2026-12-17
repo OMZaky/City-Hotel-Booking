@@ -1,19 +1,19 @@
-from sklearn.decomposition import PCA
+
 from sklearn.mixture import GaussianMixture
-from sklearn.pipeline import Pipeline
+
+from hotel_ml.clustering import RANDOM_STATE
 
 
-def build_gmm(prep):
-    gmm = GaussianMixture(
-        n_components=3,
-        covariance_type="tied",
-        reg_covar=1e-4,
-        n_init=5,
-        max_iter=250,
-        random_state=42,
+def build():
+    return GaussianMixture(
+        n_components=6,
+        covariance_type="diag",
+        reg_covar=1e-3,
+        random_state=RANDOM_STATE,
     )
-    return Pipeline([
-        ("prep", prep),
-        ("pca", PCA(n_components=0.90, random_state=42)),
-        ("model", gmm),
-    ])
+
+
+if __name__ == "__main__":
+    from hotel_ml.clustering import train_and_save
+    pipe, metrics = train_and_save("gmm", build())
+    print(metrics)
