@@ -8,7 +8,7 @@ from xgboost import XGBRegressor
 from hotel_ml.adr_v2 import RANDOM_STATE
 
 FEATURES = ["ReservedRoomType", "ArrivalWeekNumber", "MarketSegment", "LeadTime", "ArrivalYear",
-            "Meal", "Adults", "Children", "CustomerType", "DepositType"]
+            "Meal", "Adults", "Children", "CustomerType", "Agent(top15)"]
 
 
 def build():
