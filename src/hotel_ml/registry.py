@@ -49,9 +49,9 @@ MODEL_REGISTRY = {
     ),
     "classification": (
         ModelSpec(
-            "xgboost_balanced", "classification", "XGBoost Run 2 Balanced (spw=1.41)", "XGBoost",
-            "xgboost_champion_model.joblib", "Run2_Tuned_XGB_Balanced",
-            "Slow-LR regularized XGBoost with class-balanced scale_pos_weight for strong recall.",
+            "xgboost_balanced", "classification", "XGBoost (class-weighted, spw=3)", "XGBoost",
+            "xgboost_champion_model.joblib", "",
+            "148 depth-4 boosted trees (lr=0.2, lambda=20); canceled rows weighted 3x, so it favours recall.",
             is_champion=True,
         ),
         ModelSpec(
@@ -71,8 +71,8 @@ MODEL_REGISTRY = {
         ),
         ModelSpec(
             "knn", "classification", "K-Nearest Neighbors (k=101)", "KNN",
-            "knn_clf_model.joblib", "Run1_Tuned_KNN",
-            "Distance-weighted Manhattan k-NN classifier on scaled booking features.",
+            "knn_clf_model.joblib", "",
+            "Votes of the 101 nearest bookings (Manhattan distance, equal votes) on scaled features.",
         ),
     ),
         "clustering": (

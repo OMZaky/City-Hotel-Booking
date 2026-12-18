@@ -213,6 +213,88 @@ def select_model(task, label, key):
     return spec, get_cached_model(task, selected_id)
 
 
+# Classification models that exist in src/hotel_ml/classification, with the source file of each
+# and the hyperparameters worth showing (values are read from the trained pipeline, not typed here).
+CLF_SOURCES = {
+    "xgboost_balanced": ("classification/xgboost.py", ["n_estimators", "learning_rate", "max_depth", "min_child_weight",
+                                                       "colsample_bytree", "reg_lambda", "scale_pos_weight"]),
+    "random_forest": ("classification/random_forest.py", ["n_estimators", "max_depth", "max_features"]),
+    "logreg": ("classification/logreg.py", ["C", "l1_ratio", "solver", "max_iter"]),
+    "mlp": ("classification/mlp.py", ["hidden_layer_sizes", "alpha", "learning_rate_init", "early_stopping"]),
+    "knn": ("classification/knn.py", ["n_neighbors", "weights", "metric"]),
+}
+CLF_PREP = {
+    "xgboost_balanced": "make_pipeline: impute, one-hot 6 categoricals, scale (14 inputs)",
+    "random_forest": "make_pipeline: impute, one-hot 6 categoricals, scale (14 inputs)",
+    "logreg": "make_pipeline: impute, one-hot 6 categoricals, scale (14 inputs)",
+    "mlp": "make_pipeline: impute, one-hot 6 categoricals, scale (14 inputs)",
+    "knn": "make_linear_prep: scale numerics, one-hot categoricals, rare agents grouped (no year)",
+}
+
+
+def _param_text(model_id):
+    path = artifact_path_if_ready("classification", model_id)
+    if path is None:
+        return "artifact missing"
+    est = get_cached_model("classification", model_id).named_steps["model"].get_params()
+    parts = []
+    for key in CLF_SOURCES[model_id][1]:
+        parts.append(f"{key}={est.get(key)}")
+    return ", ".join(parts)
+
+
+def artifact_path_if_ready(task, model_id):
+    for r in artifact_status(task):
+        if r["model_id"] == model_id and r["exists"]:
+            return r["path"]
+    return None
+
+
+def classification_summary():
+    """One row per model in src/hotel_ml/classification: test metrics from
+    outputs/classification/model_metrics.json plus the hyperparameters of the saved pipeline."""
+    from hotel_ml.registry import get_model_metrics
+
+    champ_id = get_champion("classification").model_id
+    rows = []
+    for spec in get_models("classification"):
+        m = get_model_metrics("classification", spec.model_id)
+        rows.append({
+            "model_id": spec.model_id,
+            "model": spec.display_name,
+            "family": spec.model_family,
+            "status": "Champion" if spec.model_id == champ_id else "Trained",
+            "source": "src/hotel_ml/" + CLF_SOURCES[spec.model_id][0],
+            "preprocessing": CLF_PREP[spec.model_id],
+            "hyperparameters": _param_text(spec.model_id),
+            "accuracy": m.get("accuracy"),
+            "balanced_accuracy": m.get("balanced_accuracy"),
+            "precision": m.get("precision"),
+            "recall": m.get("recall"),
+            "f1": m.get("f1"),
+            "roc_auc": m.get("roc_auc"),
+            "pr_auc": m.get("pr_auc"),
+            "tn": m.get("tn"),
+            "fp": m.get("fp"),
+            "fn": m.get("fn"),
+            "tp": m.get("tp"),
+        })
+    return pd.DataFrame(rows)
+
+
+CLF_METRIC_COLUMNS = {
+    "model": st.column_config.TextColumn("Model", pinned=True),
+    "status": "Status",
+    "roc_auc": st.column_config.NumberColumn("Test ROC-AUC", format="%.4f"),
+    "pr_auc": st.column_config.NumberColumn("Test PR-AUC", format="%.4f"),
+    "accuracy": st.column_config.NumberColumn("Accuracy", format="percent"),
+    "balanced_accuracy": st.column_config.NumberColumn("Balanced acc", format="percent"),
+    "precision": st.column_config.NumberColumn("Precision", format="percent"),
+    "recall": st.column_config.NumberColumn("Recall", format="percent"),
+    "f1": st.column_config.NumberColumn("F1", format="%.4f"),
+}
+
+
 def bar_chart(
     df,
     x,

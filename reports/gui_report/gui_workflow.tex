@@ -1,0 +1,175 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{enumitem}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\setlist{nosep,leftmargin=1.4em}
+\newcommand{\code}[1]{\texttt{\small #1}}
+\graphicspath{{figures/}}
+
+\title{City Hotel (H2) Booking Demand\\[2pt]\large How the Streamlit GUI works}
+\author{CSE382 team: Amr Ahmed Hashem, Omar Ayman, Omar Akram,\\Omar Mohamed Khamis, Omar Mohamed Mahmoud}
+\date{}
+
+\begin{document}
+\maketitle
+
+\section{Core idea in one paragraph}
+The GUI does \emph{not} train anything while you click around. Training happens once, in
+Python code under \code{src/hotel\_ml/}. Each trained model (preprocessing and estimator together
+in one scikit-learn \code{Pipeline}) is saved as a \code{.joblib} file in \code{artifacts/}, its test
+scores go to \code{outputs/<task>/model\_metrics.json}, and its plots go to \code{reports/figures/}.
+The Streamlit app (\code{app/}) only \emph{reads} these files. When a user fills in a booking,
+the app turns the form into one data row, passes it to the saved pipeline and shows the prediction
+next to the model's test scores. One file, \code{src/hotel\_ml/registry.py}, lists every model the app
+knows about and marks one \emph{champion} per task. The champion is the model each page selects
+by default.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+  box/.style={draw,rounded corners,align=center,minimum height=1.3cm,text width=3.0cm,font=\small},
+  arr/.style={-{Stealth},thick}]
+\node[box,fill=blue!8]   (data)  at (0,0)    {\textbf{Data}\\\code{data/raw/H2.csv}\\clean + time split};
+\node[box,fill=blue!8]   (train) at (4,0)    {\textbf{Training code}\\\code{src/hotel\_ml/}\\\code{run\_pipeline.py}};
+\node[box,fill=gray!10]  (files) at (8,0)    {\textbf{Saved files}\\\code{artifacts/*.joblib}\\metrics JSON, figures};
+\node[box,fill=orange!12](app)   at (12,0)   {\textbf{Streamlit GUI}\\\code{app/main.py}\\\code{app/views/*.py}};
+\node[box,fill=green!10] (reg)   at (8,-2.4) {\textbf{Registry}\\\code{registry.py}\\models + champion};
+\draw[arr] (data) -- (train);
+\draw[arr] (train) -- node[above,font=\scriptsize]{writes} (files);
+\draw[arr] (files) -- node[above,font=\scriptsize]{reads} (app);
+\draw[arr] (reg) -| (train);
+\draw[arr] (reg) -| (app);
+\end{tikzpicture}
+\caption{Training writes files, and the GUI reads them. The registry links the two.}
+\end{figure}
+
+\section{Data and leakage rules (applies to every page)}
+\begin{itemize}
+  \item \textbf{Time split, not a random split.} Models are trained on \code{final\_train}
+        (50,912 bookings, arrivals July 2015 to December 2016) and scored on \code{test}
+        (13,321 bookings, arrivals January to August 2017). This mimics real use: we train on the past
+        and predict the future.
+  \item \textbf{Only booking-time information.} The booking form has 18 fields that are known
+        when a reservation is made (lead time, arrival date, nights, guests, meal, market segment,
+        channel, room type, agent, customer type, company). Twelve columns are blocked because they leak
+        the outcome or only exist later, e.g.\ \code{ReservationStatus}, \code{DepositType},
+        \code{BookingChanges}, \code{AssignedRoomType}. The \emph{Champions and audit} page lists both groups.
+        \code{data.py} raises an error if a blocked column reaches a model.
+  \item The year is dropped for classification. Every test booking is from 2017, a year
+        the training data never contains, so the model uses month, week and day instead.
+\end{itemize}
+
+\section{What each page does}
+\begin{tabularx}{\textwidth}{@{}l X@{}}
+\toprule
+\textbf{Page} & \textbf{What it shows / does}\\
+\midrule
+Overview and EDA & Split sizes and dates, cancellation rate and ADR per split, training-only plots.\\
+Model comparison & Test scores of all models of one task side by side (bar chart + table). Also a PCA/LDA summary.\\
+Tuning inspector & Classification: the hyperparameters each model in \code{src} uses, plus test confusion counts. Regression/clustering: experiment logs.\\
+ADR predictor & Booking form $\to$ predicted nightly price (regression; champion: Hybrid Ridge + XGBoost).\\
+Cancellation predictor & Booking form $\to$ cancellation probability, prediction and test curves of the selected classifier (Section~\ref{sec:clf}).\\
+Clustering explorer & Booking $\to$ guest segment (K-Means $k=4$ or GMM $k=6$ on lead time, adults, children) with segment profiles.\\
+ADR predictor 2 & Regression models kept exactly as in the notebooks (own random split; not comparable to page above).\\
+Artifacts and pipeline & Which \code{.joblib} files exist, and a button that retrains models (calls \code{run\_all}).\\
+Champions and audit & Champion per task with its test scores; the approved vs.\ blocked column lists.\\
+\bottomrule
+\end{tabularx}
+
+\section{Classification (IsCanceled) in detail}\label{sec:clf}
+\subsection{The five models}
+All five are defined in \code{src/hotel\_ml/classification/}, one file per model. The hyperparameters are the best
+values from the grid or random search in \code{notebooks/classification/}. Running
+\code{python run\_pipeline.py --task classification --models all} fits each model on \code{final\_train}, scores it
+on \code{test}, saves the artifact and metrics, and draws its figures. The GUI reads the hyperparameters
+directly from the saved pipelines, so they always match the code.
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{@{}l l X@{}}
+\toprule
+\textbf{Model (file)} & \textbf{Preprocessing} & \textbf{Key hyperparameters}\\
+\midrule
+XGBoost (\code{xgboost.py}) \textbf{[champion]} & impute, one-hot, scale & 148 trees, lr 0.2, depth 4, $\lambda=20$, \code{scale\_pos\_weight}=3\\
+Random Forest (\code{random\_forest.py}) & impute, one-hot, scale & 200 trees, unlimited depth, 50\% features per split\\
+Logistic Regression (\code{logreg.py}) & impute, one-hot, scale & $C=1$, L1 penalty, saga solver\\
+MLP (\code{mlp.py}) & impute, one-hot, scale & layers (128, 64), $\alpha=10^{-4}$, lr 0.01, early stopping\\
+KNN (\code{knn.py}) & scale, one-hot, rare agents grouped & $k=101$, Manhattan distance, equal votes\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+The first four share \code{make\_pipeline}: 8 numeric columns (median imputation) and 6 categorical columns
+(one-hot), then a \code{StandardScaler}. KNN uses the team's \code{make\_linear\_prep}, which also uses the agent
+column. Scaling matters most for KNN because it measures distances, so a column like lead time (0--600) would
+otherwise drown out a column like adults (1--4).
+
+\subsection{Results on the 2017 test split (cutoff 0.5)}
+\begin{center}\small
+\begin{tabular}{@{}lccccccc@{}}
+\toprule
+Model & ROC-AUC & PR-AUC & Accuracy & Bal.\ acc. & Precision & Recall & F1\\
+\midrule
+\textbf{XGBoost} & \textbf{0.722} & \textbf{0.635} & 56.9\% & \textbf{63.9\%} & 46.0\% & \textbf{91.1\%} & \textbf{0.611}\\
+Logistic Regression & 0.678 & 0.584 & \textbf{66.2\%} & 60.8\% & 56.5\% & 39.7\% & 0.466\\
+Random Forest & 0.666 & 0.560 & 65.9\% & 59.4\% & 56.9\% & 34.1\% & 0.426\\
+KNN & 0.666 & 0.543 & 65.7\% & 56.7\% & \textbf{60.7\%} & 21.8\% & 0.321\\
+MLP & 0.629 & 0.515 & 64.0\% & 57.4\% & 52.8\% & 31.3\% & 0.393\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\paragraph{Why XGBoost is the champion even with the lowest accuracy.}
+The main metric (set in \code{configs/classification/v1/config.yaml}) is \textbf{ROC-AUC}, which measures how well a
+model \emph{ranks} cancellations above non-cancellations, independently of the cutoff. XGBoost has the
+best ROC-AUC and PR-AUC. Its accuracy is low only because \code{scale\_pos\_weight=3} counts each canceled booking 3
+times during training. This pushes its probabilities up, so at the 0.5 cutoff it flags most bookings as
+cancellations: it catches 91\% of real cancellations (recall) but raises many false alarms. About
+37\% of test bookings cancel, so ``predict nobody cancels'' already gets 63\% accuracy. That is why
+accuracy alone is a poor metric here. A hotel cares more about catching cancellations (to overbook
+safely), and the threshold slider in the GUI lets a user trade recall against precision.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.33\textwidth]{clf_xgboost_balanced_confusion_matrix.png}\hfill
+\includegraphics[width=0.64\textwidth]{clf_xgboost_balanced_roc_pr.png}
+\caption{Champion XGBoost on the test split: confusion matrix at cutoff 0.5 (left), ROC and
+precision-recall curves (right). The GUI shows the same pair for whichever model is selected.}
+\end{figure}
+
+\subsection{What happens when you change a form field}
+Streamlit re-runs the page script on every change:
+\begin{enumerate}
+  \item The form (\code{booking\_input\_form} in \code{app/common.py}) produces one row with the 18 approved columns
+        (\code{build\_booking\_row} in \code{inference.py} also derives month, week number and day from the date).
+  \item The selected model's \code{.joblib} pipeline is loaded once and cached (\code{st.cache\_resource}).
+  \item \code{predict\_cancellation} calls \code{pipeline.predict\_proba(row)}. The pipeline applies the same
+        imputation, one-hot encoding and scaling it learned on the training data, so preprocessing in the app can never
+        differ from training. Columns a model does not use are ignored.
+  \item The probability is compared with the threshold slider (default 0.5) to get \emph{Cancel / Not canceled}.
+        A risk band is also shown: low below 0.40, medium from 0.40 to 0.65, high from 0.65.
+  \item The page shows the gauge, the prediction, the model's test ROC-AUC/PR-AUC from
+        \code{model\_metrics.json}, and its confusion matrix and ROC/PR figures.
+\end{enumerate}
+
+\section{Likely questions}
+\begin{description}[leftmargin=0pt]
+  \item[Is the GUI retraining the model live?] No. It loads saved pipelines. Retraining is
+        \code{run\_pipeline.py} or the button on \emph{Artifacts and pipeline}.
+  \item[How do you add or swap a model?] Write a \code{build()} function in \code{src/hotel\_ml/classification/},
+        add a \code{ModelSpec} to \code{MODEL\_REGISTRY} (set \code{is\_champion=True} to make it the default) and retrain.
+        Every page picks it up automatically.
+  \item[Why no random split?] A random split would let the model see 2017 bookings during training. The
+        time split tests what we actually want: predicting future bookings.
+  \item[Why are scores around 0.7 AUC and not 0.9?] We removed leaky columns such as deposit type, booking
+        changes and special requests. They make scores look higher but are not known when the booking is made.
+  \item[Why does the app ask for 18 fields when a model uses fewer?] All three tasks share one form. Each
+        pipeline selects the columns it was trained on and ignores the rest.
+\end{description}
+
+\end{document}

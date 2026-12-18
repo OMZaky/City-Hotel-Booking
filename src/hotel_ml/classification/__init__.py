@@ -64,4 +64,9 @@ def train_classification_models(model_ids=("xgboost_balanced", "random_forest", 
         "mlp": mlp.build,
         "knn": knn.build_knn,
     }
-    return {mid: train_and_save(mid, builders[mid]()) for mid in model_ids}
+    results = {mid: train_and_save(mid, builders[mid]()) for mid in model_ids}
+
+    # confusion matrix + ROC/PR figures for the GUI (reports/figures/clf_<model_id>_*.png)
+    from hotel_ml.classification.figures import save_classification_figures
+    save_classification_figures(list(model_ids))
+    return results

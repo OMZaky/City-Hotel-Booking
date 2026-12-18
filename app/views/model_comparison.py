@@ -2,7 +2,9 @@ import pandas as pd
 import streamlit as st
 
 from common import (
+    CLF_METRIC_COLUMNS,
     TABLES_DIR,
+    classification_summary,
     bar_chart,
     clean_decision_label,
     load_csv_cached,
@@ -103,73 +105,46 @@ if active_view == "Regression (ADR)":
             )
 
 elif active_view == "Classification (IsCanceled)":
-    clf_df = load_csv_cached(str(TABLES_DIR / "classification_iteration_log.csv"))
-    if clf_df is None:
-        st.info("Classification iteration log not found.", icon=":material/info:")
-    else:
-        avail_fams = clf_df[clf_df["test_roc_auc"].notna()]["model_family"].dropna().unique().tolist()
-        picked = st.pills(
-            "Model families shown",
-            avail_fams,
-            default=_default_families("classification", avail_fams),
-            selection_mode="multi",
-            key="cmp_clf_families",
+    clf_df = classification_summary()
+    scored = clf_df[clf_df["roc_auc"].notna()].copy()
+    if scored.empty:
+        st.info(
+            "No classification metrics yet. Run `python run_pipeline.py --task classification --models all`.",
+            icon=":material/info:",
         )
-        show_diag = st.toggle("Include validation-threshold diagnostics", value=False, key="clf_cmp_diag")
-
-        mask = clf_df["test_roc_auc"].notna() & clf_df["model_family"].isin(picked or avail_fams)
-        if not show_diag:
-            mask = mask & (clf_df["decision"] != "diagnostic")
-
-        done_clf = clf_df[mask].sort_values("test_roc_auc").copy()
+    else:
         champ_spec = get_champion("classification")
-        done_clf["run_label"] = done_clf["run_id"].map(short_run_label)
-        done_clf["decision_label"] = _status_labels(done_clf, champ_spec.log_run_id)
-
         with st.container(border=True):
-            st.markdown("**Test ROC-AUC across selected classification runs**")
-            st.caption(f"Active champion: {champ_spec.display_name}.")
+            st.markdown("**Test ROC-AUC of the 5 classifiers in `src/hotel_ml/classification`**")
+            st.caption(
+                f"Each model is trained on `final_train` (2015-2016) and scored on `test` (2017). "
+                f"Champion: {champ_spec.display_name}."
+            )
             bar_chart(
-                done_clf[["run_label", "test_roc_auc", "test_pr_auc", "test_f1", "test_balanced_accuracy"]],
-                x="test_roc_auc",
-                y="run_label",
+                scored.sort_values("roc_auc")[["model", "roc_auc", "pr_auc", "f1", "balanced_accuracy"]],
+                x="roc_auc",
+                y="model",
                 horizontal=True,
                 x_name="Test ROC-AUC",
-                x_range=(0.55, 0.80),
-                tooltip=["test_roc_auc", "test_pr_auc", "test_f1", "test_balanced_accuracy"],
-                height=max(260, 64 + 28 * len(done_clf)),
-                alt="Chronological test ROC-AUC scores across selected classification runs",
+                x_range=(0.5, 0.8),
+                tooltip=["roc_auc", "pr_auc", "f1", "balanced_accuracy"],
+                height=max(240, 64 + 34 * len(scored)),
+                alt="Test ROC-AUC for each classification model in src",
             )
 
         with st.container(border=True):
-            st.markdown("**Classification run ledger**")
+            st.markdown("**Test metrics at the 0.5 cutoff**")
             st.dataframe(
-                done_clf[
-                    [
-                        "model_family",
-                        "run_label",
-                        "val_roc_auc",
-                        "test_accuracy",
-                        "test_balanced_accuracy",
-                        "test_f1",
-                        "test_roc_auc",
-                        "test_pr_auc",
-                        "decision_label",
-                    ]
-                ].sort_values("test_roc_auc", ascending=False),
+                scored.sort_values("roc_auc", ascending=False)[
+                    ["model", "status", "roc_auc", "pr_auc", "accuracy", "balanced_accuracy", "precision", "recall", "f1"]
+                ],
                 hide_index=True,
-                alt="Validation and test metrics for selected classification models",
-                column_config={
-                    "model_family": "Model family",
-                    "run_label": st.column_config.TextColumn("Run", pinned=True),
-                    "val_roc_auc": st.column_config.NumberColumn("Val AUC", format="%.4f"),
-                    "test_accuracy": st.column_config.NumberColumn("Accuracy", format="percent"),
-                    "test_balanced_accuracy": st.column_config.NumberColumn("Balanced acc", format="percent"),
-                    "test_f1": st.column_config.NumberColumn("F1", format="%.4f"),
-                    "test_roc_auc": st.column_config.NumberColumn("Test ROC-AUC", format="%.4f"),
-                    "test_pr_auc": st.column_config.NumberColumn("Test PR-AUC", format="%.4f"),
-                    "decision_label": "Status",
-                },
+                alt="Test metrics for each classification model in src",
+                column_config=CLF_METRIC_COLUMNS,
+            )
+            st.caption(
+                "XGBoost weights canceled bookings 3x (`scale_pos_weight=3`), so at the 0.5 cutoff it flags many more "
+                "cancellations: high recall, lower accuracy. ROC-AUC compares models independently of the cutoff."
             )
 
 elif active_view == "Clustering (Segments)":
