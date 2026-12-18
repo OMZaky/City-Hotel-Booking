@@ -20,7 +20,7 @@ features:
 
 models:
   - xgboost
-  - bagging
+  - random_forest
   - logreg
   - mlp
   - knn
