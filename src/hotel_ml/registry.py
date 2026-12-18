@@ -49,30 +49,30 @@ MODEL_REGISTRY = {
     ),
     "classification": (
         ModelSpec(
-            "xgboost_balanced", "classification", "XGBoost Run 2 Balanced (spw=1.41)", "XGBoost",
-            "xgboost_champion_model.joblib", "Run2_Tuned_XGB_Balanced",
-            "Slow-LR regularized XGBoost with class-balanced scale_pos_weight for strong recall.",
+            "xgboost_balanced", "classification", "XGBoost (class-weighted, spw=3)", "XGBoost",
+            "xgboost_champion_model.joblib", "",
+            "148 depth-4 boosted trees (lr=0.2, lambda=20); canceled rows weighted 3x, so it favours recall.",
             is_champion=True,
         ),
         ModelSpec(
             "random_forest", "classification", "Random Forest Classifier", "RandomForest",
             "rf_clf_model.joblib", "",
-            "200-tree random forest (half the features per split), month instead of year.",
+            "200-tree random forest (depth 20, half the features per split), month instead of year.",
         ),
         ModelSpec(
-            "logreg", "classification", "Logistic Regression (L1)", "LogReg",
+            "logreg", "classification", "Logistic Regression (L2)", "LogReg",
             "logreg_clf_model.joblib", "",
-            "Scaled logistic regression (C=1, L1 penalty), month instead of year.",
+            "Scaled logistic regression (C=10, L2 penalty), month instead of year.",
         ),
         ModelSpec(
             "mlp", "classification", "MLP Neural Classifier", "MLP",
             "mlp_clf_model.joblib", "",
-            "Scaled (128, 64) ReLU neural network (alpha=1e-4, lr=0.01), month instead of year.",
+            "Scaled one-layer (32) ReLU neural network (alpha=0.01, lr=0.01), month instead of year.",
         ),
         ModelSpec(
             "knn", "classification", "K-Nearest Neighbors (k=101)", "KNN",
-            "knn_clf_model.joblib", "Run1_Tuned_KNN",
-            "Distance-weighted Manhattan k-NN classifier on scaled booking features.",
+            "knn_clf_model.joblib", "",
+            "Votes of the 101 nearest bookings (Manhattan distance, equal votes) on scaled features.",
         ),
     ),
         "clustering": (

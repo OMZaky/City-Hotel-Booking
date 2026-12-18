@@ -1,6 +1,6 @@
 import streamlit as st
 
-from common import booking_input_form, select_model, show_figure
+from common import CLF_PREP, booking_input_form, select_model, show_figure
 from hotel_ml.inference import predict_cancellation
 from hotel_ml.registry import get_model_metrics
 
@@ -107,17 +107,19 @@ with result_col.container(border=True):
 
 with st.expander("Approved 18-column input preview", icon=":material/table_chart:"):
     st.dataframe(booking_df, hide_index=True, alt="Validated 18-column booking feature row")
+    st.caption(f"{spec.display_name} preprocessing: {CLF_PREP[spec.model_id]}. Columns it does not use are ignored.")
 
-fig_a, fig_b = st.columns(2)
+st.markdown(f"**How {spec.display_name} did on the 2017 test bookings**")
+fig_a, fig_b = st.columns([1, 1.6])
 with fig_a.container(border=True, height="stretch"):
     show_figure(
-        "clf_xgb_confusion_matrix.png",
-        "Test confusion matrix (Balanced XGBoost)",
-        alt="Confusion matrix on 13,321 chronological test bookings",
+        f"clf_{spec.model_id}_confusion_matrix.png",
+        f"Test confusion matrix at the 0.5 cutoff ({spec.display_name})",
+        alt=f"Confusion matrix of {spec.display_name} on the test split",
     )
 with fig_b.container(border=True, height="stretch"):
     show_figure(
-        "clf_xgb_roc_pr.png",
-        "Test ROC and precision-recall curves",
-        alt="ROC and Precision-Recall curves on 2017 chronological test bookings",
+        f"clf_{spec.model_id}_roc_pr.png",
+        f"Test ROC and precision-recall curves ({spec.display_name})",
+        alt=f"ROC and precision-recall curves of {spec.display_name} on the test split",
     )
