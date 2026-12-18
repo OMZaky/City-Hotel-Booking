@@ -57,17 +57,17 @@ MODEL_REGISTRY = {
         ModelSpec(
             "random_forest", "classification", "Random Forest Classifier", "RandomForest",
             "rf_clf_model.joblib", "",
-            "200-tree random forest (half the features per split), month instead of year.",
+            "200-tree random forest (depth 20, half the features per split), month instead of year.",
         ),
         ModelSpec(
-            "logreg", "classification", "Logistic Regression (L1)", "LogReg",
+            "logreg", "classification", "Logistic Regression (L2)", "LogReg",
             "logreg_clf_model.joblib", "",
-            "Scaled logistic regression (C=1, L1 penalty), month instead of year.",
+            "Scaled logistic regression (C=10, L2 penalty), month instead of year.",
         ),
         ModelSpec(
             "mlp", "classification", "MLP Neural Classifier", "MLP",
             "mlp_clf_model.joblib", "",
-            "Scaled (128, 64) ReLU neural network (alpha=1e-4, lr=0.01), month instead of year.",
+            "Scaled one-layer (32) ReLU neural network (alpha=0.01, lr=0.01), month instead of year.",
         ),
         ModelSpec(
             "knn", "classification", "K-Nearest Neighbors (k=101)", "KNN",
