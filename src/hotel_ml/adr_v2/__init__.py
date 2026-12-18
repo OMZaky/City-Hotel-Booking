@@ -46,6 +46,7 @@ GROUPS = {
     "Meal": ("cat", "Meal"),
     "CustomerType": ("cat", "CustomerType"),
     "DepositType": ("cat", "DepositType"),
+    "Agent(top15)": ("cat", "Agent"),
 }
 
 
@@ -74,6 +75,10 @@ def load_and_clean():
 
     top = df["Country"].value_counts().index[:15]
     df["Country"] = df["Country"].where(df["Country"].isin(top), "Other")
+
+    agent = df["Agent"].fillna("NULL").astype(str).str.strip()
+    top_agents = agent.value_counts().index[:15]
+    df["Agent"] = agent.where(agent.isin(top_agents), "Other")
     return df, dup_id
 
 
