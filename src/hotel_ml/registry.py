@@ -21,30 +21,30 @@ class ModelSpec:
 MODEL_REGISTRY = {
     "regression": (
         ModelSpec(
-            "hybrid_ridge_xgb", "regression", "Hybrid Ridge + XGBoost", "Hybrid(Ridge+XGB)",
-            "hybrid_ridge_xgb_model.joblib", "Run1_Tuned_Hybrid",
-            "Stage 1 Ridge (alpha=200) linear inflation trend plus Stage 2 XGBoost residuals.",
+            "xgboost", "regression", "XGBoost Regressor", "XGBoost",
+            "xgb_model.joblib", "",
+            "1000 depth-9 boosted trees (lr=0.03, subsample=0.85) on team's 85/15 GroupShuffleSplit.",
             is_champion=True,
         ),
         ModelSpec(
-            "ridge", "regression", "Ridge Regression (alpha=50)", "Linear/Ridge",
-            "ridge_model.joblib", "Run2_Tuned_Ridge",
-            "Regularized linear baseline with ArrivalDateYear, cyclical calendar, and ratios.",
+            "hybrid_ridge_xgb", "regression", "Hybrid Ridge + XGBoost", "Hybrid(Ridge+XGB)",
+            "hybrid_ridge_xgb_model.joblib", "",
+            "Stage 1 Ridge (alpha=200) linear trend plus Stage 2 XGBoost residuals (clean booking inputs).",
         ),
         ModelSpec(
             "random_forest", "regression", "Random Forest Regressor", "RandomForest",
-            "rf_model.joblib", "Run3_RawTree_Unweighted",
-            "150-tree Random Forest on cyclical calendar proxies and booking-time ratios.",
-        ),
-        ModelSpec(
-            "xgboost", "regression", "XGBoost Regressor", "XGBoost",
-            "xgb_model.joblib", "Run2_RawTree_Unweighted",
-            "Regularized gradient-boosted trees on cyclical calendar features without Year.",
+            "rf_model.joblib", "",
+            "400 depth-30 trees (max_features=0.7) on team's 85/15 GroupShuffleSplit.",
         ),
         ModelSpec(
             "mlp", "regression", "MLP Neural Regressor", "MLP",
-            "mlp_model.joblib", "Run1_Tuned_MLP",
-            "Single-hidden-layer ReLU neural network (128 units, alpha=50) with scaled numerics.",
+            "mlp_model.joblib", "",
+            "Single-hidden-layer ReLU neural network (128 units, alpha=10) on clean booking inputs.",
+        ),
+        ModelSpec(
+            "linear", "regression", "Linear Regression", "Linear",
+            "linear_model.joblib", "",
+            "Ordinary least squares linear model on team's selected features (includes DepositType).",
         ),
     ),
     "classification": (
@@ -52,7 +52,6 @@ MODEL_REGISTRY = {
             "xgboost_balanced", "classification", "XGBoost (class-weighted, spw=3)", "XGBoost",
             "xgboost_champion_model.joblib", "",
             "148 depth-4 boosted trees (lr=0.2, lambda=20); canceled rows weighted 3x, so it favours recall.",
-            is_champion=True,
         ),
         ModelSpec(
             "random_forest", "classification", "Random Forest Classifier", "RandomForest",
@@ -73,6 +72,12 @@ MODEL_REGISTRY = {
             "knn", "classification", "K-Nearest Neighbors (k=101)", "KNN",
             "knn_clf_model.joblib", "",
             "Votes of the 101 nearest bookings (Manhattan distance, equal votes) on scaled features.",
+        ),
+        ModelSpec(
+            "linear_svm", "classification", "Linear SVM (Calibrated)", "LinearSVM",
+            "linear_svm_clf_model.joblib", "",
+            "Balanced LinearSVC (C=1.0) wrapped in 5-fold sigmoid calibration on clean booking inputs.",
+            is_champion=True,
         ),
     ),
         "clustering": (

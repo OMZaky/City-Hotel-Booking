@@ -8,13 +8,19 @@ the same numbers that train_and_save writes to outputs/classification/model_metr
 Run: python -m hotel_ml.classification.figures   (after the models are trained)
 """
 import matplotlib
+
 matplotlib.use("Agg")  # save to file, don't open a window
 import matplotlib.pyplot as plt
-from sklearn.metrics import (ConfusionMatrixDisplay, average_precision_score,
-                             precision_recall_curve, roc_auc_score, roc_curve)
+from sklearn.metrics import (
+    ConfusionMatrixDisplay,
+    average_precision_score,
+    precision_recall_curve,
+    roc_auc_score,
+    roc_curve,
+)
 
+from hotel_ml.classification import load_classification_split
 from hotel_ml.config import get_figures_dir
-from hotel_ml.data import load_task_datasets
 from hotel_ml.inference import load_model
 from hotel_ml.registry import get_artifact_path, get_models
 
@@ -63,14 +69,15 @@ def save_model_figures(model_id, X_test, y_test, fig_dir):
 
 def save_classification_figures(model_ids=None):
     fig_dir = get_figures_dir()
-    ds = load_task_datasets("classification")
-    y_test = ds.y_test.astype(int)
+    _, _, X_test, y_test = load_classification_split()
     if model_ids is None:
-        model_ids = [s.model_id for s in get_models("classification")]
+        model_ids = []
+        for s in get_models("classification"):
+            model_ids.append(s.model_id)
     for model_id in model_ids:
         spec = next(s for s in get_models("classification") if s.model_id == model_id)
         if get_artifact_path(spec).exists():
-            save_model_figures(model_id, ds.X_test, y_test, fig_dir)
+            save_model_figures(model_id, X_test, y_test, fig_dir)
     print("saved classification figures to", fig_dir)
 
 

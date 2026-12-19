@@ -19,11 +19,11 @@ features:
   train_target_upper_cap: 1000.0
 
 models:
-  - linear_regression
-  - ridge
+  - linear
   - random_forest
   - xgboost
   - mlp
+  - hybrid_ridge_xgb
 
 tuning:
   strategy: "randomized"

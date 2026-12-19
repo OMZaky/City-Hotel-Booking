@@ -110,7 +110,7 @@ def train_and_save(model_id, model, df=None):
 
 
 def train_clustering_models(model_ids=None):
-    from . import agglomerative, gmm, kmeans   # imported here to avoid a circular import
+    from . import agglomerative, gmm, kmeans  # imported here to avoid a circular import
 
     builders = {"kmeans": kmeans.build, "gmm": gmm.build}
     if model_ids is None:
@@ -120,7 +120,7 @@ def train_clustering_models(model_ids=None):
     results = {}
     for mid in model_ids:
         spec = get_model("clustering", mid)
-        pipe, metrics = train_and_save(mid, builders[mid](), df)
+        _pipe, metrics = train_and_save(mid, builders[mid](), df)
         results[mid] = {"model": spec.display_name, "metrics": metrics,
                         "artifact": str(get_artifact_path(spec))}
 

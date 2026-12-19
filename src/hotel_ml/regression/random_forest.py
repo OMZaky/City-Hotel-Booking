@@ -1,18 +1,17 @@
 from sklearn.ensemble import RandomForestRegressor
-from sklearn.pipeline import Pipeline
 
-from hotel_ml.preprocessing import NonNegativeRegressor, make_tree_prep
+FEATURES = [
+    "ReservedRoomType", "ArrivalWeekNumber", "LeadTime", "ArrivalYear",
+    "Meal", "MarketSegment", "Adults", "StaysWeekendNights", "Agent(top15)",
+]
 
 
 def build_random_forest():
-    rf = RandomForestRegressor(
-        n_estimators=150,
+    return RandomForestRegressor(
+        n_estimators=400,
+        max_depth=30,
+        max_features=0.7,
         min_samples_leaf=1,
-        max_features=0.3,
         random_state=42,
         n_jobs=-1,
     )
-    return Pipeline([
-        ("prep", make_tree_prep(include_month=False, add_cyclical=True, add_ratios=True, min_agent_freq=50)),
-        ("model", NonNegativeRegressor(rf, min_value=0.0)),
-    ])

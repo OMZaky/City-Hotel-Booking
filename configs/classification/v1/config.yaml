@@ -24,6 +24,7 @@ models:
   - logreg
   - mlp
   - knn
+  - linear_svm
 
 tuning:
   strategy: "randomized"

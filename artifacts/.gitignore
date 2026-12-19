@@ -3,7 +3,9 @@
 !.gitignore
 !.gitkeep
 !*/
+!regression/xgb_model.joblib
 !regression/hybrid_ridge_xgb_model.joblib
+!classification/linear_svm_clf_model.joblib
 !classification/xgboost_champion_model.joblib
 !clustering/kmeans_champion_model.joblib
 !clustering/gmm_champion_model.joblib

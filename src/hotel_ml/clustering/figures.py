@@ -3,13 +3,19 @@
 - clust_agg_dendrogram.png: Ward dendrogram of a 2,000-booking sample, cut at k=5
 """
 import matplotlib
+
 matplotlib.use("Agg")  # save to file, don't open a window
 import matplotlib.pyplot as plt
 from scipy.cluster.hierarchy import dendrogram, linkage
 from sklearn.decomposition import PCA
 
-from hotel_ml.clustering import (FEATURES, PROJECT_ROOT, RANDOM_STATE,
-                                 build_preprocess, load_final_train)
+from hotel_ml.clustering import (
+    FEATURES,
+    PROJECT_ROOT,
+    RANDOM_STATE,
+    build_preprocess,
+    load_final_train,
+)
 from hotel_ml.inference import KMEANS_SEGMENT_LABELS, load_model
 
 FIG_DIR = PROJECT_ROOT / "reports" / "figures"
