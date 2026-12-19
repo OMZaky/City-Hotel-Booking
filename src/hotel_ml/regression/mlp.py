@@ -8,7 +8,7 @@ def build_mlp():
     mlp = MLPRegressor(
         hidden_layer_sizes=(128,),
         activation="relu",
-        alpha=10.0,
+        alpha=1.0,
         batch_size=512,
         learning_rate_init=0.005,
         max_iter=150,

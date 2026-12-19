@@ -39,7 +39,7 @@ MODEL_REGISTRY = {
         ModelSpec(
             "mlp", "regression", "MLP Neural Regressor", "MLP",
             "mlp_model.joblib", "",
-            "Single-hidden-layer ReLU neural network (128 units, alpha=10) on clean booking inputs.",
+            "Single-hidden-layer ReLU neural network (128 units, alpha=1) on clean booking inputs.",
         ),
         ModelSpec(
             "linear", "regression", "Linear Regression", "Linear",
@@ -76,7 +76,7 @@ MODEL_REGISTRY = {
         ModelSpec(
             "linear_svm", "classification", "Linear SVM (Calibrated)", "LinearSVM",
             "linear_svm_clf_model.joblib", "",
-            "Balanced LinearSVC (C=1.0) wrapped in 5-fold sigmoid calibration on clean booking inputs.",
+            "Balanced LinearSVC (C=10.0) wrapped in 5-fold sigmoid calibration on clean booking inputs.",
             is_champion=True,
         ),
     ),

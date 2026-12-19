@@ -6,7 +6,7 @@ from hotel_ml.classification import train_and_save
 from hotel_ml.preprocessing import make_linear_prep
 
 
-def build_linear_svm(C=1.0, class_weight="balanced"):
+def build_linear_svm(C=10.0, class_weight="balanced"):
     base_svm = LinearSVC(
         C=C,
         class_weight=class_weight,
