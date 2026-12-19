@@ -1,8 +1,3 @@
-"""Cancellation classifiers (xgboost_balanced, random_forest, logreg, mlp, knn, linear_svm).
-
-Uses the team's 85/15 GroupShuffleSplit on data/raw/H2.csv and only GUI booking-time columns.
-"""
-
 import json
 
 import joblib

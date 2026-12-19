@@ -1,4 +1,3 @@
-import pandas as pd
 import streamlit as st
 
 from common import (
@@ -6,14 +5,12 @@ from common import (
     TABLES_DIR,
     bar_chart,
     classification_summary,
-    clean_decision_label,
+    clustering_summary,
     load_csv_cached,
     regression_summary,
-    short_run_label,
-    show_clustering_audit,
     show_figure,
 )
-from hotel_ml.registry import get_champion, get_models
+from hotel_ml.registry import get_champion
 
 st.caption("Compare unified model runs across regression, classification, clustering, and PCA versus LDA.")
 
@@ -26,31 +23,8 @@ view = st.segmented_control(
 )
 active_view = view or "Regression (ADR)"
 
-
-def _default_families(task, available):
-    reg_fams = set()
-    for s in get_models(task):
-        reg_fams.add(s.model_family)
-
-    matched = []
-    for f in available:
-        if f in reg_fams:
-            matched.append(f)
-    return matched or available
-
-
-def _status_labels(df, champ_run_id):
-    labels = []
-    for _, r in df.iterrows():
-        if r["run_id"] == champ_run_id:
-            labels.append("Champion")
-        else:
-            labels.append(clean_decision_label(r["decision"]))
-    return labels
-
-
 if active_view == "Regression (ADR)":
-    reg_df = regression_summary()
+    reg_df = regression_summary(include_params=False)
     scored_reg = reg_df[reg_df["r2"].notna()].copy()
     if scored_reg.empty:
         st.info(
@@ -96,7 +70,7 @@ if active_view == "Regression (ADR)":
             )
 
 elif active_view == "Classification (IsCanceled)":
-    clf_df = classification_summary()
+    clf_df = classification_summary(include_params=False)
     scored = clf_df[clf_df["roc_auc"].notna()].copy()
     if scored.empty:
         st.info(
@@ -117,7 +91,7 @@ elif active_view == "Classification (IsCanceled)":
                 y="model",
                 horizontal=True,
                 x_name="Test ROC-AUC",
-                x_range=(0.5, 0.8),
+                x_range=(0.5, 0.85),
                 tooltip=["roc_auc", "pr_auc", "f1", "balanced_accuracy"],
                 height=max(240, 64 + 34 * len(scored)),
                 alt="Test ROC-AUC for each classification model in src",
@@ -139,148 +113,95 @@ elif active_view == "Classification (IsCanceled)":
             )
 
 elif active_view == "Clustering (Segments)":
-    log_df = load_csv_cached(str(TABLES_DIR / "clustering_iteration_log.csv"))
-    audit_df = load_csv_cached(str(TABLES_DIR / "clustering_winner_audit.csv"))
-
-    if log_df is not None:
-        avail_fams = log_df["model_family"].dropna().unique().tolist()
-        picked = st.pills(
-            "Algorithms shown",
-            avail_fams,
-            default=avail_fams,
-            selection_mode="multi",
-            key="cmp_clust_families",
+    clust_df = clustering_summary(include_params=False)
+    scored_clust = clust_df[clust_df["silhouette"].notna()].copy()
+    if scored_clust.empty:
+        st.info(
+            "No clustering metrics yet. Run `python run_pipeline.py --task clustering --models all`.",
+            icon=":material/info:",
         )
-        clust_runs = log_df[log_df["model_family"].isin(picked or avail_fams)].sort_values("silhouette").copy()
+    else:
         champ_spec = get_champion("clustering")
-        clust_runs["run_label"] = clust_runs["run_id"].map(short_run_label)
-        clust_runs["decision_label"] = _status_labels(clust_runs, champ_spec.log_run_id)
-
         with st.container(border=True):
-            st.markdown("**Silhouette score across selected clustering runs**")
-            st.caption(f"Active champion: {champ_spec.display_name}.")
+            st.markdown("**Silhouette score across the clustering models in `src/hotel_ml/clustering`**")
+            st.caption(
+                f"Fit on `final_train.csv` using `LeadTime`, `Adults`, and `Children` (Agglomerative uses a 2,000-row sample). "
+                f"Champion: {champ_spec.display_name}."
+            )
             bar_chart(
-                clust_runs[["run_label", "silhouette", "davies_bouldin", "n_clusters", "min_cluster_share"]],
+                scored_clust.sort_values("silhouette")[["model", "silhouette", "davies_bouldin", "n_clusters"]],
                 x="silhouette",
-                y="run_label",
+                y="model",
                 horizontal=True,
                 x_name="Silhouette",
-                x_range=(0.0, 0.25),
-                tooltip=["silhouette", "davies_bouldin", "n_clusters", "min_cluster_share"],
-                height=max(240, 64 + 32 * len(clust_runs)),
-                alt="Silhouette scores across selected clustering runs",
+                x_range=(0.0, 0.75),
+                tooltip=["silhouette", "davies_bouldin", "n_clusters"],
+                height=max(220, 64 + 38 * len(scored_clust)),
+                alt="Silhouette scores for the current clustering models",
             )
 
         with st.container(border=True):
-            st.markdown("**Clustering run ledger**")
+            st.markdown("**Clustering metrics and post-hoc segment spreads**")
             st.dataframe(
-                clust_runs[
+                scored_clust.sort_values("silhouette", ascending=False)[
                     [
-                        "model_family",
-                        "run_label",
-                        "sample_rows",
+                        "model",
+                        "status",
                         "n_clusters",
-                        "min_cluster_share",
                         "silhouette",
                         "davies_bouldin",
                         "calinski_harabasz",
-                        "decision_label",
+                        "adr_spread_eur",
+                        "cancel_spread_pp",
+                        "mean_max_prob",
                     ]
-                ].sort_values("silhouette", ascending=False),
+                ],
                 hide_index=True,
-                alt="Unsupervised evaluation metrics across selected clustering experiments",
+                alt="Internal validity and post-hoc segment spreads for clustering models",
                 column_config={
-                    "model_family": "Algorithm",
-                    "run_label": st.column_config.TextColumn("Run", pinned=True),
-                    "sample_rows": st.column_config.NumberColumn("Rows", format="%,d"),
+                    "model": st.column_config.TextColumn("Model", pinned=True),
+                    "status": "Status",
                     "n_clusters": st.column_config.NumberColumn("k", format="%d"),
-                    "min_cluster_share": st.column_config.NumberColumn("Min share", format="percent"),
                     "silhouette": st.column_config.NumberColumn("Silhouette", format="%.4f"),
                     "davies_bouldin": st.column_config.NumberColumn("Davies-Bouldin", format="%.4f"),
                     "calinski_harabasz": st.column_config.NumberColumn("Calinski-Harabasz", format="%,.1f"),
-                    "decision_label": "Status",
+                    "adr_spread_eur": st.column_config.NumberColumn("ADR spread", format="€%.2f"),
+                    "cancel_spread_pp": st.column_config.NumberColumn("Cancel spread", format="%.2f pp"),
+                    "mean_max_prob": st.column_config.NumberColumn("Mean confidence", format="percent"),
                 },
             )
 
-    if audit_df is not None:
-        with st.container(border=True):
-            st.markdown("**Post-hoc ADR and cancellation spreads (PCA 90%)**")
-            show_clustering_audit(
-                audit_df,
-                alt="Comparison of clustering quality indices and post-hoc ADR and cancellation differences",
-            )
-
 else:
-    dr_summary = pd.DataFrame([
-        {
-            "task": "Regression Ridge",
-            "without_dr": "Val R2 0.5477",
-            "with_pca": "Val R2 0.5179 (PCA 95%)",
-            "with_lda": "n/a",
-            "takeaway": "PCA drops high-variance price signals",
-        },
-        {
-            "task": "Classification XGBoost",
-            "without_dr": "Val AUC 0.7018",
-            "with_pca": "Val AUC 0.6047 (PCA 95%)",
-            "with_lda": "Val AUC 0.6447 (LDA 1D)",
-            "takeaway": "Original tree features clearly win",
-        },
-        {
-            "task": "Classification MLP",
-            "without_dr": "Val AUC 0.6494",
-            "with_pca": "Val AUC 0.6103 (PCA 95%)",
-            "with_lda": "Val AUC 0.6531 (3.8x faster)",
-            "takeaway": "Supervised LDA 1D beats raw features for MLP",
-        },
-        {
-            "task": "Classification KNN",
-            "without_dr": "Val AUC 0.5967",
-            "with_pca": "Val AUC 0.5570 (PCA 95%)",
-            "with_lda": "Val AUC 0.5918 (6.7x faster)",
-            "takeaway": "LDA retains ranking with 6.7x speedup",
-        },
-        {
-            "task": "Clustering K-Means",
-            "without_dr": "Sil 0.1915 (34D)",
-            "with_pca": "Sil 0.2076 (PCA 90%, 9 PCs)",
-            "with_lda": "n/a (unsupervised)",
-            "takeaway": "PCA 90% denoises Euclidean distances",
-        },
-        {
-            "task": "Clustering GMM",
-            "without_dr": "Sil 0.1814 (34D)",
-            "with_pca": "Sil 0.2087 (PCA 90%, 9 PCs)",
-            "with_lda": "n/a (unsupervised)",
-            "takeaway": "Enables stable tied Gaussian covariances",
-        },
-    ])
+    dr_df = load_csv_cached(str(TABLES_DIR / "dr_comparison.csv"))
     with st.container(border=True):
         st.markdown("**Dimensionality reduction synthesis across tasks**")
-        st.caption("Summary of PCA (unsupervised variance) and LDA (supervised class projection) trade-offs.")
-        st.dataframe(
-            dr_summary,
-            hide_index=True,
-            alt="PCA and LDA comparison across regression, classification, and clustering",
-            column_config={
-                "task": st.column_config.TextColumn("Task and model", pinned=True),
-                "without_dr": "Original features",
-                "with_pca": "PCA reduced",
-                "with_lda": "Supervised LDA",
-                "takeaway": "Takeaway",
-            },
-        )
+        st.caption("Measured on the current 85/15 GroupShuffleSplit datasets (PCA 95% and supervised 1D LDA).")
+        if dr_df is not None:
+            st.dataframe(
+                dr_df,
+                hide_index=True,
+                alt="PCA and LDA comparison measured on the current unified splits",
+                column_config={
+                    "task": st.column_config.TextColumn("Task and model", pinned=True),
+                    "without_dr": "Original features",
+                    "with_pca": "PCA reduced",
+                    "with_lda": "Supervised LDA",
+                    "takeaway": "Takeaway",
+                },
+            )
+        else:
+            st.info("Missing `dr_comparison.csv`. Run `python -m hotel_ml.app_assets`.", icon=":material/info:")
 
     c1, c2 = st.columns(2)
     with c1.container(border=True, height="stretch"):
         show_figure(
-            "linear_regression_pca_variance.png",
-            "PCA cumulative explained variance across booking features",
+            "dr_pca_variance.png",
+            "PCA cumulative explained variance (regression 85% train split)",
             alt="Cumulative explained variance curve showing PCs needed for 90 and 95 percent variance",
         )
     with c2.container(border=True, height="stretch"):
         show_figure(
-            "clf_logreg_lda_separation.png",
+            "dr_lda_separation.png",
             "Supervised 1D LDA projection separating canceled and kept bookings",
-            alt="Density plot of supervised 1D LDA projection showing class overlap",
+            alt="Density plot of supervised 1D LDA projection on the 85/15 classification test split",
         )

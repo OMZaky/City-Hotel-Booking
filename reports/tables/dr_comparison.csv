@@ -1,0 +1,6 @@
+task,without_dr,with_pca,with_lda,takeaway
+MLP Regressor (ADR),Test R2 0.8686,"Test R2 0.8049 (PCA 95%, 24 PCs)",n/a (regression),Compare full scaled inputs vs PCA 95%
+Linear SVM (IsCanceled),Test AUC 0.7911,"Test AUC 0.7327 (PCA 95%, 23 PCs)",Test AUC 0.7894 (LDA 1D),Original scaled features beat both reductions
+Logistic Regression (IsCanceled),Test AUC 0.7470,"Test AUC 0.7325 (PCA 95%, 23 PCs)",Test AUC 0.7894 (LDA 1D),Measures linear trade-off under PCA and LDA
+Clustering K-Means (k=4),Sil 0.6196 (3D scaled),2D PCA used for plotting only,n/a (unsupervised),"Fit directly on LeadTime, Adults, Children"
+Clustering GMM (k=6),Sil 0.6024 (3D scaled),2D PCA used for plotting only,n/a (unsupervised),"Fit directly on LeadTime, Adults, Children"

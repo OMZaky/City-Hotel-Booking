@@ -121,6 +121,12 @@ def test_streamlit_dynamic_model_selection_and_audit() -> None:
         at.segmented_control(key="comparison_view").set_value(view).run()
         assert not at.exception, f"Comparison view '{view}' failed: {at.exception}"
 
+    # Tuning inspector: all 3 task tabs render cleanly
+    at.switch_page("views/tuning_inspector.py").run()
+    for task in ("Regression (ADR)", "Classification (IsCanceled)", "Clustering (Segments)"):
+        at.segmented_control(key="tuning_task_choice").set_value(task).run()
+        assert not at.exception, f"Tuning inspector tab '{task}' failed: {at.exception}"
+
     # ADR predictor: switching presets and switching to Hybrid / Linear works
     at.switch_page("views/adr_predictor.py").run()
     assert not at.exception
@@ -154,3 +160,39 @@ def test_streamlit_dynamic_model_selection_and_audit() -> None:
     assert len(at.dataframe[1].value) == 12
     assert int(at.dataframe[0].value.isna().sum().sum()) == 0
     assert int(at.dataframe[1].value.isna().sum().sum()) == 0
+
+
+def test_app_figures_and_tables_exist() -> None:
+    root = Path(__file__).resolve().parents[1]
+    fig_dir = root / "reports" / "figures"
+    tables_dir = root / "reports" / "tables"
+
+    assert (tables_dir / "app_split_summary.json").exists()
+    assert (tables_dir / "dr_comparison.csv").exists()
+    assert (tables_dir / "baseline_vs_tuned.csv").exists()
+
+    import pandas as pd
+
+    bvt = pd.read_csv(tables_dir / "baseline_vs_tuned.csv")
+    assert len(bvt[bvt["task"] == "regression"]) == 5
+    assert len(bvt[bvt["task"] == "classification"]) == 6
+    assert len(bvt[bvt["task"] == "clustering"]) == 3
+
+    expected_figs = [
+        "eda_adr_cancel_overview.png",
+        "eda_feature_correlations.png",
+        "dr_pca_variance.png",
+        "dr_lda_separation.png",
+        "clust_kmeans_pca2d.png",
+        "clust_gmm_pca2d.png",
+        "clust_agg_dendrogram.png",
+    ]
+    for spec in get_models("regression"):
+        expected_figs.append(f"reg_{spec.model_id}_actual_vs_pred.png")
+        expected_figs.append(f"reg_{spec.model_id}_residuals.png")
+    for spec in get_models("classification"):
+        expected_figs.append(f"clf_{spec.model_id}_confusion_matrix.png")
+        expected_figs.append(f"clf_{spec.model_id}_roc_pr.png")
+
+    for name in expected_figs:
+        assert (fig_dir / name).exists(), f"Missing app figure: {name}"

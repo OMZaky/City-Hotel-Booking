@@ -66,13 +66,13 @@ def load_and_clean():
     )
     df = df[keep].copy()
 
-    # same group id as the teammates' notebooks before Country/Agent grouping
+    # same group id as teammates notebooks before country and agent grouping
     dup_id = df.groupby(list(df.columns), dropna=False, observed=True).ngroup()
 
     top_countries = df["Country"].value_counts().index[:15]
     df["Country"] = df["Country"].where(df["Country"].isin(top_countries), "Other")
 
-    # keep raw Agent intact for mlp and hybrid_ridge_xgb; store capped copy in AgentTop15
+    # keep raw agent for mlp and hybrid, store top 15 in agent_top15
     df["Agent"] = df["Agent"].fillna("no agent").astype(str).str.strip()
     agent_for_top = df["Agent"].replace("no agent", "NULL")
     top_agents = list(agent_for_top.value_counts().index[:15])

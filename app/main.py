@@ -37,8 +37,8 @@ with st.sidebar:
     else:
         st.badge(f"{ready_count}/{total_count} models ready", icon=":material/warning:", color="orange")
 
-    audit_summary = load_json_cached(str(TABLES_DIR / "data_quality_audit_summary.json")) or {}
-    cleaned_rows = audit_summary.get("cleaning_audit", {}).get("cleaned_rows")
+    audit_summary = load_json_cached(str(TABLES_DIR / "app_split_summary.json")) or {}
+    cleaned_rows = audit_summary.get("cleaned_rows")
     if cleaned_rows is not None:
         rows_text = f"{int(cleaned_rows):,}"
     else:

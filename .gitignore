@@ -35,6 +35,9 @@ token*.json
 !/outputs/**/.gitkeep
 !/outputs/clustering/kmeans_profiles.csv
 !/outputs/clustering/gmm_profiles.csv
+!/outputs/regression/model_metrics.json
+!/outputs/classification/model_metrics.json
+!/outputs/clustering/model_metrics.json
 *.joblib
 !/artifacts/regression/xgb_model.joblib
 !/artifacts/regression/hybrid_ridge_xgb_model.joblib

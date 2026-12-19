@@ -16,12 +16,12 @@ RANDOM_STATE = 42
 FEATURES = ["LeadTime", "Adults", "Children"]
 SILHOUETTE_SAMPLE = 10_000
 
-# src/hotel_ml/clustering/__init__.py -> parents[3] is the project root
+# project root
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 DATA_DIR = PROJECT_ROOT / "data" / "processed"
 
 
-# ---------- data + preprocessing ----------
+# data and preprocessing
 def load_final_train():
     return pd.read_csv(DATA_DIR / "final_train.csv")
 
@@ -39,7 +39,7 @@ def make_pipeline(model):
     return Pipeline([("prep", build_preprocess()), ("model", model)])
 
 
-# ---------- describe each cluster ----------
+# cluster profiles
 def profile(df, labels, probs=None):
     df = df.copy()
     df["cluster"] = labels
@@ -60,7 +60,7 @@ def profile(df, labels, probs=None):
             "top_market_segment": str(sub["MarketSegment"].mode().iloc[0]),
             "top_customer_type": str(sub["CustomerType"].mode().iloc[0]),
             "top_meal": str(sub["Meal"].mode().iloc[0]),
-            # post-hoc: NOT used for clustering, only to describe the segments
+            # post-hoc stats only, not used for clustering
             "posthoc_mean_adr": round(float(sub["ADR"].mean()), 2),
             "posthoc_median_adr": round(float(sub["ADR"].median()), 2),
             "posthoc_cancel_rate": round(float(sub["IsCanceled"].mean()), 4),
@@ -71,7 +71,7 @@ def profile(df, labels, probs=None):
     return pd.DataFrame(rows)
 
 
-# ---------- save ----------
+# save artifacts and metrics
 def save_metrics(key, metrics):
     path = get_outputs_dir("clustering") / "model_metrics.json"
     all_metrics = {}
@@ -98,11 +98,9 @@ def train_and_save(model_id, model, df=None):
     prof = profile(df, labels, probs)
     metrics["adr_spread_eur"] = round(float(prof["posthoc_mean_adr"].max() - prof["posthoc_mean_adr"].min()), 2)
     metrics["cancel_spread_pp"] = round(float((prof["posthoc_cancel_rate"].max() - prof["posthoc_cancel_rate"].min()) * 100), 2)
-    metrics["cancel_spread_pp"] = round(float((prof["posthoc_cancel_rate"].max() - prof["posthoc_cancel_rate"].min()) * 100), 2)
     if probs is not None:
         metrics["mean_max_prob"] = round(float(probs.max(axis=1).mean()), 4)
 
-    joblib.dump(pipe, get_artifact_path(get_model("clustering", model_id)))
     joblib.dump(pipe, get_artifact_path(get_model("clustering", model_id)))
     prof.to_csv(get_outputs_dir("clustering") / f"{model_id}_profiles.csv", index=False)
     save_metrics(model_id, metrics)
@@ -110,7 +108,7 @@ def train_and_save(model_id, model, df=None):
 
 
 def train_clustering_models(model_ids=None):
-    from . import agglomerative, gmm, kmeans  # imported here to avoid a circular import
+    from . import agglomerative, gmm, kmeans  # avoid circular import
 
     builders = {"kmeans": kmeans.build, "gmm": gmm.build}
     if model_ids is None:

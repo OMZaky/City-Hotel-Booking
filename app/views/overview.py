@@ -1,30 +1,23 @@
+import pandas as pd
 import streamlit as st
 
-from common import TABLES_DIR, load_csv_cached, load_json_cached, show_figure
-from hotel_ml.data import APPROVED_INPUT_COLUMNS
+from common import TABLES_DIR, load_json_cached, show_figure
 
-SPLIT_LABELS = {
-    "train": "Train",
-    "validation": "Validation",
-    "final_train": "Final train",
-    "test": "Test",
-}
+st.caption("Dataset scope, unified 85/15 GroupShuffleSplit summary, and exploratory plots for City Hotel (H2).")
 
+summary = load_json_cached(str(TABLES_DIR / "app_split_summary.json")) or {}
+raw_rows = summary.get("raw_rows")
+cleaned_rows = summary.get("cleaned_rows")
+removed_rows = summary.get("removed_rows")
+splits = summary.get("splits", [])
 
-def _split_label(s):
-    return SPLIT_LABELS.get(str(s), str(s))
-
-
-st.caption("Chronological dataset scope, split checks, and training-only exploratory plots for City Hotel (H2).")
-
-audit_summary = load_json_cached(str(TABLES_DIR / "data_quality_audit_summary.json")) or {}
-clean_audit = audit_summary.get("cleaning_audit", {})
-split_audit = audit_summary.get("split_integrity", {})
-
-raw_rows = clean_audit.get("raw_rows")
-cleaned_rows = clean_audit.get("cleaned_rows")
-removed_rows = clean_audit.get("total_removed")
-test_rows = split_audit.get("test_rows")
+reg_test_rows = None
+clf_test_rows = None
+for row in splits:
+    if row.get("task") == "Regression" and "Test" in str(row.get("split", "")):
+        reg_test_rows = row.get("rows")
+    if row.get("task") == "Classification" and "Test" in str(row.get("split", "")):
+        clf_test_rows = row.get("rows")
 
 if raw_rows is not None:
     raw_text = f"{int(raw_rows):,}"
@@ -41,10 +34,15 @@ if removed_rows is not None:
 else:
     cleaned_delta = "Validated scope"
 
-if test_rows is not None:
-    test_text = f"{int(test_rows):,}"
+if reg_test_rows is not None:
+    reg_test_text = f"{int(reg_test_rows):,}"
 else:
-    test_text = "n/a"
+    reg_test_text = "n/a"
+
+if clf_test_rows is not None:
+    clf_test_text = f"{int(clf_test_rows):,}"
+else:
+    clf_test_text = "n/a"
 
 with st.grid(4):
     st.metric(
@@ -64,71 +62,54 @@ with st.grid(4):
         height="stretch",
     )
     st.metric(
-        "Booking-time inputs",
-        f"{len(APPROVED_INPUT_COLUMNS)}",
-        delta="Leakage-checked schema",
+        "Regression test rows",
+        reg_test_text,
+        delta="85/15 GroupShuffleSplit",
         delta_color="off",
         border=True,
         height="stretch",
     )
     st.metric(
-        "Chronological test rows",
-        test_text,
-        delta="2017 booking holdout",
+        "Classification test rows",
+        clf_test_text,
+        delta="85/15 GroupShuffleSplit",
         delta_color="off",
         border=True,
         height="stretch",
     )
 
-splits_df = load_csv_cached(str(TABLES_DIR / "data_quality_split_diagnostics.csv"))
-if splits_df is not None:
-    display_splits = splits_df.copy()
-    display_splits["split"] = display_splits["split"].map(_split_label)
+if splits:
     with st.container(border=True):
-        st.subheader("Chronological splits and feature drift", icon=":material/date_range:")
-        st.caption("Booking-date cutoffs prevent overlap between training and test periods.")
+        st.subheader("Unified splits used by the saved models", icon=":material/splitscreen:")
+        st.caption("Exact row counts and summary stats matching the current .joblib artifacts.")
         st.dataframe(
-            display_splits,
+            pd.DataFrame(splits),
             hide_index=True,
-            alt="Row counts, dates, cancellation rates, and ADR stats across chronological splits",
+            alt="Row counts, lead time, cancellation rate, and ADR stats for each model split",
             column_config={
-                "split": st.column_config.TextColumn("Split", pinned=True),
+                "task": st.column_config.TextColumn("Task", pinned=True),
+                "split": st.column_config.TextColumn("Split", width="medium"),
                 "rows": st.column_config.NumberColumn("Rows", format="%,d"),
-                "booking_start": "Booking start",
-                "booking_end": "Booking end",
-                "arrival_start": "Arrival start",
-                "arrival_end": "Arrival end",
                 "lead_time_median": st.column_config.NumberColumn("Median lead", format="%.0f d"),
-                "lead_time_max": st.column_config.NumberColumn("Max lead", format="%d d"),
                 "cancel_rate": st.column_config.NumberColumn("Cancel rate", format="percent"),
                 "adr_mean": st.column_config.NumberColumn("Mean ADR", format="€%.2f"),
                 "adr_median": st.column_config.NumberColumn("Median ADR", format="€%.2f"),
                 "adr_max": st.column_config.NumberColumn("Max ADR", format="€%.2f"),
-                "zero_adr_rows": st.column_config.NumberColumn("Zero-ADR rows", format="%,d"),
-                "adr_over_500_rows": st.column_config.NumberColumn("ADR > €500", format="%,d"),
-                "missing_children_rows": st.column_config.NumberColumn("Missing children", format="%,d"),
-                "unique_agents": st.column_config.NumberColumn("Unique agents", format="%,d"),
-                "unseen_agents_vs_prior_train": st.column_config.NumberColumn("Unseen agents", format="%,d"),
             },
         )
+else:
+    st.info("Split summary missing. Run `python -m hotel_ml.app_assets`.", icon=":material/info:")
 
 col_a, col_b = st.columns(2)
 with col_a.container(border=True, height="stretch"):
     show_figure(
-        "eda_train_overview.png",
-        "Training-only ADR and cancellation distributions across segments",
-        alt="ADR distribution and cancellation rates by segment in the training split",
+        "eda_adr_cancel_overview.png",
+        "Mean ADR and cancellation rate by market segment (cleaned H2)",
+        alt="Horizontal bar charts of mean ADR and cancellation rates across market segments",
     )
 with col_b.container(border=True, height="stretch"):
     show_figure(
-        "eda_train_correlations.png",
-        "Training-only numeric feature correlations",
+        "eda_feature_correlations.png",
+        "Numeric feature correlations (cleaned H2)",
         alt="Correlation heatmap of numeric booking features against ADR and cancellations",
-    )
-
-with st.container(border=True):
-    show_figure(
-        "split_censoring_and_drift.png",
-        "Booking-date split censoring and seasonal arrival drift",
-        alt="Booking volume and ADR trend from 2015 through 2017 across splits",
     )
