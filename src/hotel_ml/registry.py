@@ -51,7 +51,7 @@ MODEL_REGISTRY = {
         ModelSpec(
             "xgboost_balanced", "classification", "XGBoost (class-weighted, spw=3)", "XGBoost",
             "xgboost_champion_model.joblib", "",
-            "148 depth-4 boosted trees (lr=0.2, lambda=20); canceled rows weighted 3x, so it favours recall.",
+            "100 depth-8 boosted trees (lr=0.2, lambda=10); canceled rows weighted 3x, so it favours recall.",
         ),
         ModelSpec(
             "random_forest", "classification", "Random Forest Classifier", "RandomForest",
@@ -71,7 +71,7 @@ MODEL_REGISTRY = {
         ModelSpec(
             "knn", "classification", "K-Nearest Neighbors (k=101)", "KNN",
             "knn_clf_model.joblib", "",
-            "Votes of the 101 nearest bookings (Manhattan distance, equal votes) on scaled features.",
+            "Distance-weighted votes of the 101 nearest bookings (Manhattan distance) on scaled features.",
         ),
         ModelSpec(
             "linear_svm", "classification", "Linear SVM (Calibrated)", "LinearSVM",

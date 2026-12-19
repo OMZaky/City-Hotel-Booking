@@ -27,7 +27,7 @@ def build_knn():
         # step 2: the model
         ("model", KNeighborsClassifier(
             n_neighbors=101,        # look at the 101 closest bookings (k)
-            weights="uniform",      # all 101 neighbors get the same vote
+            weights="distance",     # closer neighbors get more weight
             metric="manhattan",     # distance = sum of the differences of every column (p=1 in the notebook)
             n_jobs=-1,              # use all CPU cores
         )),
