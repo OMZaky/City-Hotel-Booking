@@ -147,8 +147,8 @@ with st.container(border=True):
 
     st.markdown(
         "**Verified integrity guards**\n"
-        "- Zero overlap between `final_train` (through 2016-12-29) and `test` (2017-01-01 onward).\n"
-        "- Rare `Agent` frequency grouping (`min_frequency`) is fit on training folds only.\n"
-        "- The extreme `ADR = 5400` training outlier is capped inside training preprocessing, leaving test data untouched.\n"
-        "- Sparse `Children` and `Babies` counts (`0.46%`) collapse into binary `HasKids` inside clustering distances."
+        "- All supervised models in `src/` share the team's 85/15 `GroupShuffleSplit` so exact duplicate bookings never split across train and test.\n"
+        "- `MLP`, `Hybrid Ridge + XGBoost`, and `Linear SVM` use strictly booking-time features (no `DepositType`, `AssignedRoomType`, or post-booking columns).\n"
+        "- Rare `Agent` frequency grouping (`min_frequency`) and scaling are fit inside training pipelines only.\n"
+        "- Clustering uses only `LeadTime`, `Adults`, and `Children` (no target columns `ADR` or `IsCanceled`)."
     )

@@ -6,6 +6,7 @@ from common import (
     classification_summary,
     clean_decision_label,
     load_csv_cached,
+    regression_summary,
     show_clustering_audit,
 )
 
@@ -44,8 +45,31 @@ else:
 
 
 
+def show_regression_models():
+    reg_df = regression_summary()
+    with st.container(border=True):
+        st.subheader("Unified regression models in src", icon=":material/science:")
+        st.caption(
+            "Live test scores from `outputs/regression/model_metrics.json` on the team's 85/15 GroupShuffleSplit."
+        )
+        st.dataframe(
+            reg_df[["model", "status", "source", "features", "r2", "rmse", "mae"]],
+            hide_index=True,
+            alt="Summary of the 5 regression models in src",
+            column_config={
+                "model": st.column_config.TextColumn("Model", pinned=True),
+                "status": "Status",
+                "source": "Source file",
+                "features": st.column_config.TextColumn("Feature set", width="large"),
+                "r2": st.column_config.NumberColumn("Test R2", format="%.4f"),
+                "rmse": st.column_config.NumberColumn("Test RMSE", format="€%.2f"),
+                "mae": st.column_config.NumberColumn("Test MAE", format="€%.2f"),
+            },
+        )
+
+
 def show_classification_models():
-    """Classification: show the 5 models that exist in src/hotel_ml/classification, as trained."""
+    """Classification: show the 6 models that exist in src/hotel_ml/classification, as trained."""
     clf_df = classification_summary()
 
     with st.container(border=True):
@@ -87,6 +111,9 @@ def show_classification_models():
         )
 
 
+if task_key == "Regression (ADR)":
+    show_regression_models()
+    st.stop()
 if task_key == "Classification (IsCanceled)":
     show_classification_models()
     st.stop()

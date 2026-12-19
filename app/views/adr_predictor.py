@@ -12,19 +12,27 @@ from common import (
 from hotel_ml.inference import predict_adr
 from hotel_ml.registry import get_model_metrics
 
-st.caption("Predict nightly ADR using any registered regression model.")
+st.caption("Predict nightly ADR using any of the 5 unified regression models (85/15 GroupShuffleSplit).")
+
+DEPOSIT_OPTIONS = ["No Deposit", "Non Refund", "Refundable"]
 
 form_col, result_col = st.columns([1.35, 1.0], gap="medium")
 
 with form_col:
     booking_df = booking_input_form("adr")
+    deposit = st.selectbox("Deposit type (used only by Linear Regression)", DEPOSIT_OPTIONS, key="adr_deposit_type")
 
 with result_col.container(border=True):
     st.markdown("**Model selection and rate forecast**")
     spec, model = select_model("regression", "Regression model", key="adr_selected_model")
 
     if model is not None:
-        pred_adr = predict_adr(booking_df, model_id=spec.model_id, model=model)
+        if spec.model_id == "linear":
+            model_input_df = booking_df.copy()
+            model_input_df["DepositType"] = deposit
+        else:
+            model_input_df = booking_df
+        pred_adr = predict_adr(model_input_df, model_id=spec.model_id, model=model)
         total_nights = int(booking_df["StaysInWeekendNights"].iloc[0]) + int(
             booking_df["StaysInWeekNights"].iloc[0]
         )
@@ -49,18 +57,18 @@ with result_col.container(border=True):
         else:
             delta_text = spec.model_family
             splits_df = load_csv_cached(str(TABLES_DIR / "data_quality_split_diagnostics.csv"))
-            test_mean, test_median = pred_adr, pred_adr
+            ref_mean, ref_median = pred_adr, pred_adr
             if splits_df is not None and (splits_df["split"] == "test").any():
                 row = splits_df[splits_df["split"] == "test"].iloc[0]
-                test_mean = float(row["adr_mean"])
-                test_median = float(row["adr_median"])
+                ref_mean = float(row["adr_mean"])
+                ref_median = float(row["adr_median"])
             chart_df = pd.DataFrame(
                 {
-                    "component": ["Predicted ADR", "2017 Test mean", "2017 Test median"],
-                    "eur": [round(pred_adr, 2), round(test_mean, 2), round(test_median, 2)],
+                    "component": ["Predicted ADR", "Reference mean", "Reference median"],
+                    "eur": [round(pred_adr, 2), round(ref_mean, 2), round(ref_median, 2)],
                 }
             )
-            chart_alt = f"Predicted ADR {pred_adr:.2f} EUR vs 2017 test mean {test_mean:.2f} EUR"
+            chart_alt = f"Predicted ADR {pred_adr:.2f} EUR vs reference mean {ref_mean:.2f} EUR"
 
         if r2_val is not None:
             r2_text = f"{r2_val:.4f}"
@@ -72,7 +80,7 @@ with result_col.container(border=True):
         elif mae_val is not None:
             r2_delta = f"MAE €{mae_val:.2f}"
         else:
-            r2_delta = "Chronological test"
+            r2_delta = "85/15 GroupShuffleSplit"
 
         st.metric(
             "Predicted nightly ADR",

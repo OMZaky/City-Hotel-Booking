@@ -28,7 +28,6 @@ APP_PAGES = [
     "views/clustering_explorer.py",
     "views/artifacts_pipeline.py",
     "views/leakage_audit.py",
-    "views/adr_predictor_2.py",
 ]
 
 
@@ -69,28 +68,28 @@ def test_build_booking_row_enforces_schema_and_scope() -> None:
 
 
 def test_registry_and_metrics_lookup() -> None:
-    assert get_champion("regression").model_id == "hybrid_ridge_xgb"
-    assert get_champion("classification").model_id == "xgboost_balanced"
+    assert get_champion("regression").model_id == "xgboost"
+    assert get_champion("classification").model_id == "linear_svm"
     assert get_champion("clustering").model_id == "kmeans"
     assert len(get_models("regression")) == 5
-    assert len(get_models("classification")) == 5
+    assert len(get_models("classification")) == 6
     assert len(get_models("clustering")) == 2
 
-    reg_metrics = get_model_metrics("regression", "ridge")
+    reg_metrics = get_model_metrics("regression", "linear")
     assert "r2" in reg_metrics and reg_metrics["r2"] > 0.65
 
 
 def test_saved_artifacts_predict_across_champions_and_alternatives() -> None:
     rows = artifact_status()
-    assert len(rows) == 12
+    assert len(rows) == 13
     assert all(r["exists"] for r in rows)
 
     booking = _sample_booking()
-    for mid in ("hybrid_ridge_xgb", "ridge", "xgboost"):
+    for mid in ("xgboost", "hybrid_ridge_xgb", "random_forest", "mlp", "linear"):
         adr = predict_adr(booking, model_id=mid)
         assert np.isfinite(adr) and adr >= 0.0
 
-    for cid in ("xgboost_balanced", "bagging", "logreg", "mlp", "knn"):
+    for cid in ("linear_svm", "xgboost_balanced", "random_forest", "logreg", "mlp", "knn"):
         clf_res = predict_cancellation(booking, threshold=0.50, model_id=cid)
         assert 0.0 <= clf_res["probability"] <= 1.0
         assert clf_res["prediction"] in (0, 1)
@@ -122,19 +121,22 @@ def test_streamlit_dynamic_model_selection_and_audit() -> None:
         at.segmented_control(key="comparison_view").set_value(view).run()
         assert not at.exception, f"Comparison view '{view}' failed: {at.exception}"
 
-    # ADR predictor: switching presets and switching to Ridge works
+    # ADR predictor: switching presets and switching to Hybrid / Linear works
     at.switch_page("views/adr_predictor.py").run()
     assert not at.exception
     at.segmented_control(key="adr_preset").set_value("3-adult group").run()
     assert at.session_state["adr_adults"] == 3
-    at.selectbox(key="adr_selected_model").select("ridge").run()
+    at.selectbox(key="adr_selected_model").select("hybrid_ridge_xgb").run()
+    assert not at.exception
+    assert len(at.metric) == 3
+    at.selectbox(key="adr_selected_model").select("linear").run()
     assert not at.exception
     assert len(at.metric) == 3
 
-    # Cancellation predictor: switching to another classifier works
+    # Cancellation predictor: switching to Linear SVM works
     at.switch_page("views/cancellation_predictor.py").run()
     assert not at.exception
-    at.selectbox(key="clf_selected_model").select("mlp").run()
+    at.selectbox(key="clf_selected_model").select("linear_svm").run()
     assert not at.exception
     assert len(at.metric) == 2
 

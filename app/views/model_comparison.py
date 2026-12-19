@@ -4,17 +4,18 @@ import streamlit as st
 from common import (
     CLF_METRIC_COLUMNS,
     TABLES_DIR,
-    classification_summary,
     bar_chart,
+    classification_summary,
     clean_decision_label,
     load_csv_cached,
+    regression_summary,
     short_run_label,
     show_clustering_audit,
     show_figure,
 )
 from hotel_ml.registry import get_champion, get_models
 
-st.caption("Compare chronological runs across regression, classification, clustering, and PCA versus LDA.")
+st.caption("Compare unified model runs across regression, classification, clustering, and PCA versus LDA.")
 
 view = st.segmented_control(
     "Evaluation view",
@@ -49,58 +50,48 @@ def _status_labels(df, champ_run_id):
 
 
 if active_view == "Regression (ADR)":
-    reg_df = load_csv_cached(str(TABLES_DIR / "regression_iteration_log.csv"))
-    if reg_df is None:
-        st.info("Regression iteration log not found.", icon=":material/info:")
-    else:
-        valid_reg = reg_df[
-            reg_df["status"].isin(["completed_local", "completed_colab"]) & reg_df["test_r2"].notna()
-        ].copy()
-        avail_fams = valid_reg["model_family"].dropna().unique().tolist()
-        picked = st.pills(
-            "Model families shown",
-            avail_fams,
-            default=_default_families("regression", avail_fams),
-            selection_mode="multi",
-            key="cmp_reg_families",
+    reg_df = regression_summary()
+    scored_reg = reg_df[reg_df["r2"].notna()].copy()
+    if scored_reg.empty:
+        st.info(
+            "No regression metrics yet. Run `python run_pipeline.py --task regression --models all`.",
+            icon=":material/info:",
         )
-        done_reg = valid_reg[valid_reg["model_family"].isin(picked or avail_fams)].sort_values("test_r2").copy()
+    else:
         champ_spec = get_champion("regression")
-        done_reg["run_label"] = done_reg["run_id"].map(short_run_label)
-        done_reg["decision_label"] = _status_labels(done_reg, champ_spec.log_run_id)
-
         with st.container(border=True):
-            st.markdown("**Test R2 across selected regression runs**")
-            st.caption(f"Active champion: {champ_spec.display_name}.")
+            st.markdown("**Test R2 across the 5 regression models in `src/hotel_ml/regression`**")
+            st.caption(
+                f"Each model is trained and scored on the team's 85/15 GroupShuffleSplit (`H2.csv`). "
+                f"Champion: {champ_spec.display_name}."
+            )
             bar_chart(
-                done_reg[["run_label", "test_r2", "test_rmse", "test_mae"]],
-                x="test_r2",
-                y="run_label",
+                scored_reg.sort_values("r2")[["model", "r2", "rmse", "mae"]],
+                x="r2",
+                y="model",
                 horizontal=True,
                 x_name="Test R2",
-                x_range=(0.25, 0.80),
-                tooltip=["test_r2", "test_rmse", "test_mae"],
-                height=max(240, 64 + 30 * len(done_reg)),
-                alt="Chronological test R2 scores across selected regression runs",
+                x_range=(0.5, 0.95),
+                tooltip=["r2", "rmse", "mae"],
+                height=max(240, 64 + 34 * len(scored_reg)),
+                alt="Test R2 scores across the 5 regression models in src",
             )
 
         with st.container(border=True):
-            st.markdown("**Regression run ledger**")
+            st.markdown("**Regression metrics (85/15 GroupShuffleSplit)**")
             st.dataframe(
-                done_reg[
-                    ["model_family", "run_label", "val_rmse", "val_r2", "test_mae", "test_rmse", "test_r2", "decision_label"]
-                ].sort_values("test_r2", ascending=False),
+                scored_reg.sort_values("r2", ascending=False)[
+                    ["model", "status", "r2", "rmse", "mae", "features"]
+                ],
                 hide_index=True,
-                alt="Validation and test metrics for selected ADR regression runs",
+                alt="Test metrics for the 5 regression models in src",
                 column_config={
-                    "model_family": "Model family",
-                    "run_label": st.column_config.TextColumn("Run", pinned=True),
-                    "val_rmse": st.column_config.NumberColumn("Val RMSE", format="€%.2f"),
-                    "val_r2": st.column_config.NumberColumn("Val R2", format="%.4f"),
-                    "test_mae": st.column_config.NumberColumn("Test MAE", format="€%.2f"),
-                    "test_rmse": st.column_config.NumberColumn("Test RMSE", format="€%.2f"),
-                    "test_r2": st.column_config.NumberColumn("Test R2", format="%.4f"),
-                    "decision_label": "Status",
+                    "model": st.column_config.TextColumn("Model", pinned=True),
+                    "status": "Status",
+                    "r2": st.column_config.NumberColumn("Test R2", format="%.4f"),
+                    "rmse": st.column_config.NumberColumn("Test RMSE", format="€%.2f"),
+                    "mae": st.column_config.NumberColumn("Test MAE", format="€%.2f"),
+                    "features": st.column_config.TextColumn("Feature set", width="large"),
                 },
             )
 
@@ -115,9 +106,9 @@ elif active_view == "Classification (IsCanceled)":
     else:
         champ_spec = get_champion("classification")
         with st.container(border=True):
-            st.markdown("**Test ROC-AUC of the 5 classifiers in `src/hotel_ml/classification`**")
+            st.markdown("**Test ROC-AUC of the 6 classifiers in `src/hotel_ml/classification`**")
             st.caption(
-                f"Each model is trained on `final_train` (2015-2016) and scored on `test` (2017). "
+                f"Each model is trained and scored on the team's 85/15 GroupShuffleSplit (`data/raw/H2.csv`). "
                 f"Champion: {champ_spec.display_name}."
             )
             bar_chart(

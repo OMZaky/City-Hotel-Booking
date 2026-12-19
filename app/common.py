@@ -222,6 +222,7 @@ CLF_SOURCES = {
     "logreg": ("classification/logreg.py", ["C", "l1_ratio", "solver", "max_iter"]),
     "mlp": ("classification/mlp.py", ["hidden_layer_sizes", "alpha", "learning_rate_init", "early_stopping"]),
     "knn": ("classification/knn.py", ["n_neighbors", "weights", "metric"]),
+    "linear_svm": ("classification/linear_svm.py", ["C", "class_weight", "max_iter"]),
 }
 CLF_PREP = {
     "xgboost_balanced": "make_pipeline: impute, one-hot 6 categoricals, scale (14 inputs)",
@@ -229,6 +230,15 @@ CLF_PREP = {
     "logreg": "make_pipeline: impute, one-hot 6 categoricals, scale (14 inputs)",
     "mlp": "make_pipeline: impute, one-hot 6 categoricals, scale (14 inputs)",
     "knn": "make_linear_prep: scale numerics, one-hot categoricals, rare agents grouped (no year)",
+    "linear_svm": "make_linear_prep: scale numerics, one-hot categoricals, rare agents grouped (no year)",
+}
+
+REG_SOURCES = {
+    "xgboost": ("regression/xgboost.py", "Team notebook features (10 groups, top-15 Agent)"),
+    "hybrid_ridge_xgb": ("regression/hybrid_ridge_xgb.py", "Clean booking-time inputs (Stage 1 Ridge + Stage 2 XGBoost)"),
+    "random_forest": ("regression/random_forest.py", "Team notebook features (9 groups, top-15 Agent)"),
+    "mlp": ("regression/mlp.py", "Clean booking-time inputs (scaled + cyclical calendar)"),
+    "linear": ("regression/linear.py", "Team notebook features (9 groups, includes DepositType)"),
 }
 
 
@@ -236,11 +246,43 @@ def _param_text(model_id):
     path = artifact_path_if_ready("classification", model_id)
     if path is None:
         return "artifact missing"
-    est = get_cached_model("classification", model_id).named_steps["model"].get_params()
+    step_model = get_cached_model("classification", model_id).named_steps["model"]
+    if hasattr(step_model, "estimator"):
+        est = step_model.estimator.get_params()
+    else:
+        est = step_model.get_params()
     parts = []
     for key in CLF_SOURCES[model_id][1]:
         parts.append(f"{key}={est.get(key)}")
     return ", ".join(parts)
+
+
+def regression_summary():
+    from hotel_ml.registry import get_model_metrics
+
+    champ_id = get_champion("regression").model_id
+    rows = []
+    for spec in get_models("regression"):
+        m = get_model_metrics("regression", spec.model_id)
+        if spec.model_id == champ_id:
+            status = "Champion"
+        else:
+            status = "Trained"
+        src_file, feats = REG_SOURCES.get(spec.model_id, ("regression/train.py", "Booking inputs"))
+        rows.append({
+            "model_id": spec.model_id,
+            "model": spec.display_name,
+            "family": spec.model_family,
+            "status": status,
+            "source": "src/hotel_ml/" + src_file,
+            "features": feats,
+            "mae": m.get("mae"),
+            "rmse": m.get("rmse"),
+            "r2": m.get("r2"),
+            "n_train": m.get("n_train"),
+            "n_test": m.get("n_test"),
+        })
+    return pd.DataFrame(rows)
 
 
 def artifact_path_if_ready(task, model_id):

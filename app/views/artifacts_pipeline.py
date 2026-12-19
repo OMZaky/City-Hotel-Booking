@@ -97,7 +97,7 @@ with st.container(border=True):
 
 with st.container(border=True):
     st.subheader("Train models locally", icon=":material/play_arrow:")
-    st.caption("Fit selected models on chronological splits and refresh Streamlit caches.")
+    st.caption("Fit selected models on the unified splits (85/15 GroupShuffleSplit for supervised, final_train for clustering) and refresh caches.")
 
     spec_map = {}
     default_selected = []
