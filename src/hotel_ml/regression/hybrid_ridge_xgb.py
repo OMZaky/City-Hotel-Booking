@@ -17,7 +17,7 @@ def build_hybrid_ridge_xgb():
     xgb = XGBRegressor(
         n_estimators=600,
         learning_rate=0.04,
-        max_depth=5,
+        max_depth=7,
         min_child_weight=25,
         subsample=0.7,
         colsample_bytree=0.9,

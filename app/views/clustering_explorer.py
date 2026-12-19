@@ -140,12 +140,11 @@ if prof_df is not None:
         )
 
 fig_a, fig_b = st.columns(2)
-fig_a, fig_b = st.columns(2)
 with fig_a.container(border=True, height="stretch"):
     show_figure(
-        "clust_kmeans_pca2d.png",
-        "K-Means (k=4) 2D PCA projection",
-        alt="2D PCA projection of the 4 K-Means segments",
+        f"clust_{spec.model_id}_pca2d.png",
+        f"{spec.display_name} 2D PCA projection",
+        alt=f"2D PCA projection of {spec.display_name} segments",
     )
 with fig_b.container(border=True, height="stretch"):
     show_figure(

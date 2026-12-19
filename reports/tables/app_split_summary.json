@@ -1,0 +1,61 @@
+{
+  "raw_rows": 79330,
+  "cleaned_rows": 78676,
+  "removed_rows": 654,
+  "splits": [
+    {
+      "task": "Regression",
+      "split": "Train (85% GroupShuffleSplit)",
+      "rows": 63989,
+      "lead_time_median": 73.0,
+      "cancel_rate": 0.4187,
+      "adr_mean": 106.84,
+      "adr_median": 100.0,
+      "adr_max": 372.33
+    },
+    {
+      "task": "Regression",
+      "split": "Test (15% GroupShuffleSplit)",
+      "rows": 11265,
+      "lead_time_median": 73.0,
+      "cancel_rate": 0.4218,
+      "adr_mean": 105.26,
+      "adr_median": 98.0,
+      "adr_max": 345.0
+    },
+    {
+      "task": "Classification",
+      "split": "Train (85% GroupShuffleSplit)",
+      "rows": 67565,
+      "lead_time_median": 74.0,
+      "cancel_rate": 0.4185,
+      "adr_mean": 105.35,
+      "adr_median": 99.88,
+      "adr_max": 5400.0
+    },
+    {
+      "task": "Classification",
+      "split": "Test (15% GroupShuffleSplit)",
+      "rows": 11761,
+      "lead_time_median": 75.0,
+      "cancel_rate": 0.4098,
+      "adr_mean": 105.04,
+      "adr_median": 100.0,
+      "adr_max": 324.5
+    },
+    {
+      "task": "Clustering",
+      "split": "Fit (final_train.csv)",
+      "rows": 50912,
+      "lead_time_median": 69.0,
+      "cancel_rate": 0.4149,
+      "adr_mean": 99.38,
+      "adr_median": 95.0,
+      "adr_max": 5400.0
+    }
+  ],
+  "regression_test_ref": {
+    "adr_mean": 105.26,
+    "adr_median": 98.0
+  }
+}

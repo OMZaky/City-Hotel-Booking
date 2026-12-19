@@ -94,58 +94,10 @@ PRESETS = {
     },
 }
 
-DECISION_LABELS = {
-    "kept_winner": "Winner",
-    "winner": "Winner",
-    "winner_granular": "Winner (granular)",
-    "winner_macro": "Winner (macro)",
-    "kept": "Kept",
-    "baseline": "Baseline",
-    "superseded": "Superseded",
-    "diagnostic": "Diagnostic",
-    "dr_comparison": "DR check",
-    "reverted": "Reverted",
-    "reference_only": "Reference",
-}
-
-
-def clean_decision_label(val):
-    if pd.isna(val):
-        return "-"
-    key = str(val).strip()
-    return DECISION_LABELS.get(key, key.replace("_", " ").capitalize())
-
-
-def short_run_label(run_id):
-    replacements = [
-        ("Run1_Baseline_", "Baseline "),
-        ("Run1_Tuned_", "Tuned "),
-        ("Run2_Tuned_", "Run2 "),
-        ("Run2_", "Run2 "),
-        ("Run3_", "Run3 "),
-        ("_DropMonth_60dRecency", " (DropMonth 60d)"),
-        ("_DropMonth_60d", " (DropMonth 60d)"),
-        ("_RawTree_Unweighted", " (RawTree)"),
-        ("_SPW1", " (spw=1.0)"),
-        ("_Balanced", " (Balanced)"),
-        ("_ValThr", " (ValThr)"),
-    ]
-    label = str(run_id)
-    for old, new in replacements:
-        label = label.replace(old, new)
-    return label.replace("_", " ")
-
-
 def format_model_option(spec):
     if spec.is_champion:
         return f"{spec.display_name} [Champion]"
     return spec.display_name
-
-
-def _format_pct(v):
-    if pd.notna(v):
-        return f"{v:.1%}"
-    return "-"
 
 
 @st.cache_data
@@ -222,6 +174,7 @@ CLF_SOURCES = {
     "logreg": ("classification/logreg.py", ["C", "l1_ratio", "solver", "max_iter"]),
     "mlp": ("classification/mlp.py", ["hidden_layer_sizes", "alpha", "learning_rate_init", "early_stopping"]),
     "knn": ("classification/knn.py", ["n_neighbors", "weights", "metric"]),
+    "linear_svm": ("classification/linear_svm.py", ["C", "class_weight", "max_iter"]),
 }
 CLF_PREP = {
     "xgboost_balanced": "make_pipeline: impute, one-hot 6 categoricals, scale (14 inputs)",
@@ -229,18 +182,209 @@ CLF_PREP = {
     "logreg": "make_pipeline: impute, one-hot 6 categoricals, scale (14 inputs)",
     "mlp": "make_pipeline: impute, one-hot 6 categoricals, scale (14 inputs)",
     "knn": "make_linear_prep: scale numerics, one-hot categoricals, rare agents grouped (no year)",
+    "linear_svm": "make_linear_prep: scale numerics, one-hot categoricals, rare agents grouped (no year)",
+}
+
+REG_SOURCES = {
+    "xgboost": ("regression/xgboost.py", "Team notebook features (10 groups, top-15 Agent)"),
+    "hybrid_ridge_xgb": ("regression/hybrid_ridge_xgb.py", "Clean booking-time inputs (Stage 1 Ridge + Stage 2 XGBoost)"),
+    "random_forest": ("regression/random_forest.py", "Team notebook features (9 groups, top-15 Agent)"),
+    "mlp": ("regression/mlp.py", "Clean booking-time inputs (scaled + cyclical calendar)"),
+    "linear": ("regression/linear.py", "Team notebook features (9 groups, includes DepositType)"),
 }
 
 
+def _build_clf_for_params(model_id):
+    from hotel_ml.classification import (
+        knn,
+        linear_svm,
+        logreg,
+        mlp,
+        random_forest,
+        xgboost,
+    )
+
+    if model_id == "xgboost_balanced":
+        return xgboost.build_xgboost()
+    if model_id == "random_forest":
+        return random_forest.build()
+    if model_id == "logreg":
+        return logreg.build()
+    if model_id == "mlp":
+        return mlp.build()
+    if model_id == "knn":
+        return knn.build_knn()
+    if model_id == "linear_svm":
+        return linear_svm.build_linear_svm()
+    return None
+
+
 def _param_text(model_id):
-    path = artifact_path_if_ready("classification", model_id)
-    if path is None:
-        return "artifact missing"
-    est = get_cached_model("classification", model_id).named_steps["model"].get_params()
+    pipe = _build_clf_for_params(model_id)
+    if pipe is None:
+        return "n/a"
+    step_model = pipe.named_steps["model"]
+    if hasattr(step_model, "estimator"):
+        est = step_model.estimator.get_params()
+    else:
+        est = step_model.get_params()
     parts = []
     for key in CLF_SOURCES[model_id][1]:
         parts.append(f"{key}={est.get(key)}")
     return ", ".join(parts)
+
+
+def _reg_param_text(model_id):
+    from hotel_ml.regression.train import build_regression_model
+
+    model = build_regression_model(model_id)
+    if model_id == "linear":
+        est = model.get_params()
+        keys = ["fit_intercept", "positive"]
+    elif model_id == "random_forest":
+        est = model.get_params()
+        keys = ["n_estimators", "max_depth", "max_features", "min_samples_leaf"]
+    elif model_id == "xgboost":
+        est = model.get_params()
+        keys = ["n_estimators", "learning_rate", "max_depth", "subsample", "reg_lambda"]
+    elif model_id == "mlp":
+        est = model.named_steps["model"].estimator.get_params()
+        keys = ["hidden_layer_sizes", "alpha", "learning_rate_init", "batch_size", "early_stopping"]
+    elif model_id == "hybrid_ridge_xgb":
+        ridge_alpha = model.linear_estimator.named_steps["model"].get_params()["alpha"]
+        xgb_params = model.residual_estimator.named_steps["model"].get_params()
+        parts = [f"ridge_alpha={ridge_alpha}"]
+        for key in ["n_estimators", "learning_rate", "max_depth", "min_child_weight", "subsample", "colsample_bytree", "reg_lambda"]:
+            parts.append(f"xgb_{key}={xgb_params.get(key)}")
+        return ", ".join(parts)
+    else:
+        return "n/a"
+
+    parts = []
+    for key in keys:
+        parts.append(f"{key}={est.get(key)}")
+    return ", ".join(parts)
+
+
+def regression_summary(include_params=True):
+    from hotel_ml.registry import get_model_metrics
+
+    champ_id = get_champion("regression").model_id
+    rows = []
+    for spec in get_models("regression"):
+        m = get_model_metrics("regression", spec.model_id)
+        if spec.model_id == champ_id:
+            status = "Champion"
+        else:
+            status = "Trained"
+        src_file, feats = REG_SOURCES.get(spec.model_id, ("regression/train.py", "Booking inputs"))
+        if include_params:
+            params_text = _reg_param_text(spec.model_id)
+        else:
+            params_text = ""
+        rows.append({
+            "model_id": spec.model_id,
+            "model": spec.display_name,
+            "family": spec.model_family,
+            "status": status,
+            "source": "src/hotel_ml/" + src_file,
+            "features": feats,
+            "hyperparameters": params_text,
+            "mae": m.get("mae"),
+            "rmse": m.get("rmse"),
+            "r2": m.get("r2"),
+            "n_train": m.get("n_train"),
+            "n_test": m.get("n_test"),
+        })
+    return pd.DataFrame(rows)
+
+
+def _clust_param_text(model_id):
+    from hotel_ml.clustering import gmm, kmeans
+
+    if model_id == "agglomerative":
+        return "n_clusters=5, linkage=ward (2,000-row sample)"
+    if model_id == "kmeans":
+        params = kmeans.build().get_params()
+        keys = ["n_clusters", "n_init"]
+    elif model_id == "gmm":
+        params = gmm.build().get_params()
+        keys = ["n_components", "covariance_type", "n_init"]
+    else:
+        return "n/a"
+    parts = []
+    for key in keys:
+        parts.append(f"{key}={params.get(key)}")
+    return ", ".join(parts)
+
+
+def clustering_summary(include_params=True):
+    from hotel_ml.registry import get_model_metrics
+
+    champ_id = get_champion("clustering").model_id
+    clust_meta = [
+        ("kmeans", "K-Means (k=4)", "KMeans", "src/hotel_ml/clustering/kmeans.py"),
+        ("gmm", "Gaussian Mixture (k=6, diag)", "GMM", "src/hotel_ml/clustering/gmm.py"),
+    ]
+    rows = []
+    for mid, name, family, source in clust_meta:
+        m = get_model_metrics("clustering", mid)
+        if mid == champ_id:
+            status = "Champion"
+        else:
+            status = "Trained"
+        if include_params:
+            params_text = _clust_param_text(mid)
+        else:
+            params_text = ""
+        rows.append({
+            "model_id": mid,
+            "model": name,
+            "family": family,
+            "status": status,
+            "source": source,
+            "features": "LeadTime, Adults, Children",
+            "hyperparameters": params_text,
+            "n_clusters": m.get("n_clusters"),
+            "silhouette": m.get("silhouette"),
+            "davies_bouldin": m.get("davies_bouldin"),
+            "calinski_harabasz": m.get("calinski_harabasz"),
+            "adr_spread_eur": m.get("adr_spread_eur"),
+            "cancel_spread_pp": m.get("cancel_spread_pp"),
+            "mean_max_prob": m.get("mean_max_prob"),
+        })
+
+    agg_path = get_outputs_dir_path("clustering") / "model_metrics.json"
+    agg_metrics = load_json_cached(str(agg_path)) or {}
+    if isinstance(agg_metrics.get("agglomerative"), dict):
+        am = agg_metrics["agglomerative"]
+        if include_params:
+            agg_params = _clust_param_text("agglomerative")
+        else:
+            agg_params = ""
+        rows.append({
+            "model_id": "agglomerative",
+            "model": "Agglomerative (Ward, k=5)",
+            "family": "Agglomerative",
+            "status": "Reference",
+            "source": "src/hotel_ml/clustering/agglomerative.py",
+            "features": "LeadTime, Adults, Children",
+            "hyperparameters": agg_params,
+            "n_clusters": am.get("n_clusters"),
+            "silhouette": am.get("silhouette"),
+            "davies_bouldin": am.get("davies_bouldin"),
+            "calinski_harabasz": am.get("calinski_harabasz"),
+            "adr_spread_eur": None,
+            "cancel_spread_pp": None,
+            "mean_max_prob": None,
+        })
+    return pd.DataFrame(rows)
+
+
+def get_outputs_dir_path(task):
+    from hotel_ml.config import get_outputs_dir
+
+    return get_outputs_dir(task)
 
 
 def artifact_path_if_ready(task, model_id):
@@ -250,23 +394,29 @@ def artifact_path_if_ready(task, model_id):
     return None
 
 
-def classification_summary():
-    """One row per model in src/hotel_ml/classification: test metrics from
-    outputs/classification/model_metrics.json plus the hyperparameters of the saved pipeline."""
+def classification_summary(include_params=True):
     from hotel_ml.registry import get_model_metrics
 
     champ_id = get_champion("classification").model_id
     rows = []
     for spec in get_models("classification"):
         m = get_model_metrics("classification", spec.model_id)
+        if spec.model_id == champ_id:
+            status = "Champion"
+        else:
+            status = "Trained"
+        if include_params:
+            params_text = _param_text(spec.model_id)
+        else:
+            params_text = ""
         rows.append({
             "model_id": spec.model_id,
             "model": spec.display_name,
             "family": spec.model_family,
-            "status": "Champion" if spec.model_id == champ_id else "Trained",
+            "status": status,
             "source": "src/hotel_ml/" + CLF_SOURCES[spec.model_id][0],
             "preprocessing": CLF_PREP[spec.model_id],
-            "hyperparameters": _param_text(spec.model_id),
+            "hyperparameters": params_text,
             "accuracy": m.get("accuracy"),
             "balanced_accuracy": m.get("balanced_accuracy"),
             "precision": m.get("precision"),
@@ -339,32 +489,6 @@ def bar_chart(
         },
         height=height,
         alt=alt,
-    )
-
-
-def show_clustering_audit(audit_df, alt):
-    disp = audit_df.copy()
-    for col in ("mean_max_prob", "share_ge_090"):
-        disp[col] = disp[col].map(_format_pct)
-
-    st.dataframe(
-        disp,
-        hide_index=True,
-        alt=alt,
-        column_config={
-            "model": st.column_config.TextColumn("Model", pinned=True),
-            "n_clusters": st.column_config.NumberColumn("k", format="%d"),
-            "min_cluster_share": st.column_config.NumberColumn("Min share", format="percent"),
-            "silhouette": st.column_config.NumberColumn("Silhouette", format="%.4f"),
-            "davies_bouldin": st.column_config.NumberColumn("Davies-Bouldin", format="%.4f"),
-            "calinski_harabasz": st.column_config.NumberColumn("Calinski-Harabasz", format="%,.1f"),
-            "adr_spread_eur": st.column_config.NumberColumn("ADR spread", format="€%.2f"),
-            "cancel_spread_pp": st.column_config.NumberColumn("Cancel spread", format="%.2f pp"),
-            "ari_vs_kmeans": st.column_config.NumberColumn("ARI vs KMeans", format="%.4f"),
-            "ari_vs_gmm": st.column_config.NumberColumn("ARI vs GMM", format="%.4f"),
-            "mean_max_prob": "Mean confidence",
-            "share_ge_090": "Share >= 90%",
-        },
     )
 
 

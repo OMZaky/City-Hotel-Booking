@@ -3,6 +3,7 @@ import datetime as dt
 import joblib
 import pandas as pd
 
+from hotel_ml.clustering import FEATURES as CLUSTERING_COLUMNS
 from hotel_ml.data import APPROVED_INPUT_COLUMNS
 from hotel_ml.registry import (
     MODEL_REGISTRY,
@@ -11,9 +12,6 @@ from hotel_ml.registry import (
     get_model,
     get_models,
 )
-
-from hotel_ml.clustering import FEATURES as CLUSTERING_COLUMNS
-
 
 KMEANS_SEGMENT_LABELS = {
     0: "Families with Children",

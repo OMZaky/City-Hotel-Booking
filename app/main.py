@@ -15,7 +15,6 @@ pages = {
         st.Page("views/adr_predictor.py", title="ADR predictor", icon=":material/payments:", url_path="adr_predictor"),
         st.Page("views/cancellation_predictor.py", title="Cancellation predictor", icon=":material/event_busy:", url_path="cancellation_predictor"),
         st.Page("views/clustering_explorer.py", title="Clustering explorer", icon=":material/hub:", url_path="clustering_explorer"),
-        st.Page("views/adr_predictor_2.py", title="ADR predictor 2", icon=":material/payments:", url_path="adr_predictor_2"),
     ],
     "System": [
         st.Page("views/artifacts_pipeline.py", title="Artifacts and pipeline", icon=":material/model_training:", url_path="artifacts_pipeline"),
@@ -38,8 +37,8 @@ with st.sidebar:
     else:
         st.badge(f"{ready_count}/{total_count} models ready", icon=":material/warning:", color="orange")
 
-    audit_summary = load_json_cached(str(TABLES_DIR / "data_quality_audit_summary.json")) or {}
-    cleaned_rows = audit_summary.get("cleaning_audit", {}).get("cleaned_rows")
+    audit_summary = load_json_cached(str(TABLES_DIR / "app_split_summary.json")) or {}
+    cleaned_rows = audit_summary.get("cleaned_rows")
     if cleaned_rows is not None:
         rows_text = f"{int(cleaned_rows):,}"
     else:

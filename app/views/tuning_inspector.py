@@ -1,59 +1,121 @@
-import pandas as pd
 import streamlit as st
 
 from common import (
     TABLES_DIR,
     classification_summary,
-    clean_decision_label,
+    clustering_summary,
     load_csv_cached,
-    show_clustering_audit,
+    regression_summary,
 )
 
-st.caption("Browse baseline, tuned, and dimensionality-reduction experiment logs and champion audits.")
+st.caption("Compare untuned baselines against tuned configurations and inspect hyperparameters used in src.")
 
-FILE_MAP = {
-    "Regression (ADR)": ("regression_iteration_log.csv", "regression_winner_audit.csv"),
-    "Classification (IsCanceled)": (None, None),
-    "Clustering (Segments)": ("clustering_iteration_log.csv", "clustering_winner_audit.csv"),
-}
-
-def _format_series(series, fmt):
-    out = []
-    for val in series:
-        if pd.isna(val):
-            out.append("-")
-        else:
-            try:
-                out.append(fmt.format(float(val)))
-            except (TypeError, ValueError):
-                out.append(str(val))
-    return out
-
+TASKS = [
+    "Regression (ADR)",
+    "Classification (IsCanceled)",
+    "Clustering (Segments)",
+]
 
 task_choice = st.segmented_control(
-    "Task log",
-    list(FILE_MAP.keys()),
+    "Task",
+    TASKS,
     default="Regression (ADR)",
     required=True,
     key="tuning_task_choice",
 )
-if task_choice in FILE_MAP:
+if task_choice in TASKS:
     task_key = task_choice
 else:
     task_key = "Regression (ADR)"
 
 
+def show_baseline_vs_tuned(task_name, primary_label, sec_label, primary_fmt, sec_fmt):
+    bvt_df = load_csv_cached(str(TABLES_DIR / "baseline_vs_tuned.csv"))
+    if bvt_df is None:
+        st.info("Missing `baseline_vs_tuned.csv`. Run `python -m hotel_ml.app_assets`.", icon=":material/info:")
+        return
 
-def show_classification_models():
-    """Classification: show the 5 models that exist in src/hotel_ml/classification, as trained."""
-    clf_df = classification_summary()
+    sub = bvt_df[bvt_df["task"] == task_name].copy()
+    if sub.empty:
+        return
 
     with st.container(border=True):
-        st.subheader("Hyperparameters used in src", icon=":material/science:")
+        st.subheader("Baseline (untuned) vs. Tuned comparison", icon=":material/compare_arrows:")
         st.caption(
-            "Each value is read from the trained pipeline in `artifacts/classification/`. They are the best settings "
-            "from the grid or random search in `notebooks/classification/`, copied into the `src` file shown."
+            "Default untuned baselines measured on the exact same unified splits as the tuned models in `src/`."
         )
+        st.dataframe(
+            sub[
+                [
+                    "model",
+                    "baseline_score",
+                    "tuned_score",
+                    "delta",
+                    "baseline_secondary",
+                    "tuned_secondary",
+                    "optimization_criterion",
+                    "search_space",
+                ]
+            ],
+            hide_index=True,
+            alt=f"Baseline vs tuned {task_name} comparison across all models",
+            column_config={
+                "model": st.column_config.TextColumn("Model", pinned=True),
+                "baseline_score": st.column_config.NumberColumn(f"Baseline {primary_label}", format=primary_fmt),
+                "tuned_score": st.column_config.NumberColumn(f"Tuned {primary_label}", format=primary_fmt),
+                "delta": st.column_config.NumberColumn("Delta", format="%+.4f"),
+                "baseline_secondary": st.column_config.NumberColumn(f"Baseline {sec_label}", format=sec_fmt),
+                "tuned_secondary": st.column_config.NumberColumn(f"Tuned {sec_label}", format=sec_fmt),
+                "optimization_criterion": "Criterion",
+                "search_space": st.column_config.TextColumn("Search space", width="large"),
+            },
+        )
+
+
+def show_regression_models():
+    show_baseline_vs_tuned("regression", "R2", "RMSE", "%.4f", "€%.2f")
+    reg_df = regression_summary(include_params=True)
+    with st.container(border=True):
+        st.subheader("Hyperparameters used in src", icon=":material/science:")
+        st.caption("Read directly from the model builders in `src/hotel_ml/regression/`.")
+        st.dataframe(
+            reg_df[["model", "status", "source", "features", "hyperparameters"]],
+            hide_index=True,
+            alt="Hyperparameters and feature sets of each regression model in src",
+            column_config={
+                "model": st.column_config.TextColumn("Model", pinned=True),
+                "status": "Status",
+                "source": "Source file",
+                "features": st.column_config.TextColumn("Feature set", width="medium"),
+                "hyperparameters": st.column_config.TextColumn("Hyperparameters", width="large"),
+            },
+        )
+
+    with st.container(border=True):
+        st.subheader("Test metrics (85/15 GroupShuffleSplit)", icon=":material/verified:")
+        st.caption("Live test scores from `outputs/regression/model_metrics.json`.")
+        st.dataframe(
+            reg_df[["model", "status", "r2", "rmse", "mae", "n_train", "n_test"]],
+            hide_index=True,
+            alt="Test R2, RMSE, MAE, and split counts for each regression model in src",
+            column_config={
+                "model": st.column_config.TextColumn("Model", pinned=True),
+                "status": "Status",
+                "r2": st.column_config.NumberColumn("Test R2", format="%.4f"),
+                "rmse": st.column_config.NumberColumn("Test RMSE", format="€%.2f"),
+                "mae": st.column_config.NumberColumn("Test MAE", format="€%.2f"),
+                "n_train": st.column_config.NumberColumn("Train rows", format="%,d"),
+                "n_test": st.column_config.NumberColumn("Test rows", format="%,d"),
+            },
+        )
+
+
+def show_classification_models():
+    show_baseline_vs_tuned("classification", "AUC", "F1", "%.4f", "%.4f")
+    clf_df = classification_summary(include_params=True)
+    with st.container(border=True):
+        st.subheader("Hyperparameters used in src", icon=":material/science:")
+        st.caption("Read directly from the model builders in `src/hotel_ml/classification/`.")
         st.dataframe(
             clf_df[["model", "status", "source", "preprocessing", "hyperparameters"]],
             hide_index=True,
@@ -87,141 +149,63 @@ def show_classification_models():
         )
 
 
-if task_key == "Classification (IsCanceled)":
-    show_classification_models()
-    st.stop()
-
-log_file, audit_file = FILE_MAP[task_key]
-log_df = load_csv_cached(str(TABLES_DIR / log_file))
-audit_df = load_csv_cached(str(TABLES_DIR / audit_file))
-
-if log_df is not None:
-    include_extra = st.toggle(
-        "Include validation probes, DR checks, and other reference runs",
-        value=False,
-        key=f"tuning_all_{task_key}",
-    )
-
-    if include_extra or task_key == "Clustering (Segments)":
-        base_df = log_df.copy()
-    else:
-        base_df = log_df[log_df["status"].isin(["completed_local", "completed_colab"])].copy()
-
-    families = ["All"] + sorted(base_df["model_family"].dropna().unique().tolist())
-    with st.container(horizontal=True, vertical_alignment="center"):
-        st.subheader("Logged experiments", icon=":material/science:")
-        st.space("stretch")
-        selected_family = st.selectbox("Filter by model family", families, width=260, key=f"tuning_family_{task_key}")
-
-    if selected_family == "All":
-        view = base_df.copy()
-    else:
-        view = base_df[base_df["model_family"] == selected_family].copy()
-    view["decision"] = view["decision"].map(clean_decision_label)
+def show_clustering_models():
+    show_baseline_vs_tuned("clustering", "Sil", "DB", "%.4f", "%.4f")
+    clust_df = clustering_summary(include_params=True)
+    with st.container(border=True):
+        st.subheader("Hyperparameters used in src", icon=":material/science:")
+        st.caption(
+            "Read directly from the builders in `src/hotel_ml/clustering/` (Agglomerative is a 2,000-row sample reference)."
+        )
+        st.dataframe(
+            clust_df[["model", "status", "source", "features", "hyperparameters"]],
+            hide_index=True,
+            alt="Hyperparameters and input features of each clustering model in src",
+            column_config={
+                "model": st.column_config.TextColumn("Model", pinned=True),
+                "status": "Status",
+                "source": "Source file",
+                "features": st.column_config.TextColumn("Features", width="medium"),
+                "hyperparameters": st.column_config.TextColumn("Hyperparameters", width="large"),
+            },
+        )
 
     with st.container(border=True):
-        st.caption(f"Showing {len(view)} runs from `{log_file}`.")
-        if task_key == "Regression (ADR)":
-            disp = view[
+        st.subheader("Internal validity and post-hoc spreads", icon=":material/verified:")
+        st.caption("Live metrics from `outputs/clustering/model_metrics.json`.")
+        st.dataframe(
+            clust_df[
                 [
-                    "model_family",
-                    "run_id",
-                    "val_rmse",
-                    "val_r2",
-                    "test_mae",
-                    "test_rmse",
-                    "test_r2",
-                    "mean_test_residual",
-                    "decision",
-                    "change_summary",
+                    "model",
+                    "status",
+                    "n_clusters",
+                    "silhouette",
+                    "davies_bouldin",
+                    "calinski_harabasz",
+                    "adr_spread_eur",
+                    "cancel_spread_pp",
+                    "mean_max_prob",
                 ]
-            ].copy()
-            for col, fmt in [
-                ("val_rmse", "€{:.2f}"),
-                ("val_r2", "{:.4f}"),
-                ("test_mae", "€{:.2f}"),
-                ("test_rmse", "€{:.2f}"),
-                ("test_r2", "{:.4f}"),
-            ]:
-                disp[col] = _format_series(disp[col], fmt)
-            disp["mean_test_residual"] = disp["mean_test_residual"].fillna("-")
-            st.dataframe(
-                disp,
-                hide_index=True,
-                alt=f"Regression tuning log filtered by {selected_family}",
-                column_config={
-                    "model_family": "Model family",
-                    "run_id": st.column_config.TextColumn("Run", pinned=True),
-                    "val_rmse": "Val RMSE",
-                    "val_r2": "Val R2",
-                    "test_mae": "Test MAE",
-                    "test_rmse": "Test RMSE",
-                    "test_r2": "Test R2",
-                    "mean_test_residual": "Mean residual",
-                    "decision": "Status",
-                    "change_summary": st.column_config.TextColumn("Configuration summary", width="large"),
-                },
-            )
-        else:
-            st.dataframe(
-                view[
-                    [
-                        "model_family",
-                        "run_id",
-                        "sample_rows",
-                        "n_clusters",
-                        "min_cluster_share",
-                        "silhouette",
-                        "davies_bouldin",
-                        "calinski_harabasz",
-                        "fit_sec",
-                        "decision",
-                        "change_summary",
-                    ]
-                ],
-                hide_index=True,
-                alt=f"Clustering experiment log filtered by {selected_family}",
-                column_config={
-                    "model_family": "Algorithm",
-                    "run_id": st.column_config.TextColumn("Run", pinned=True),
-                    "sample_rows": st.column_config.NumberColumn("Rows", format="%,d"),
-                    "n_clusters": st.column_config.NumberColumn("k", format="%d"),
-                    "min_cluster_share": st.column_config.NumberColumn("Min share", format="percent"),
-                    "silhouette": st.column_config.NumberColumn("Silhouette", format="%.4f"),
-                    "davies_bouldin": st.column_config.NumberColumn("Davies-Bouldin", format="%.4f"),
-                    "calinski_harabasz": st.column_config.NumberColumn("Calinski-Harabasz", format="%,.1f"),
-                    "fit_sec": st.column_config.NumberColumn("Fit time", format="%.2f s"),
-                    "decision": "Status",
-                    "change_summary": st.column_config.TextColumn("Configuration summary", width="large"),
-                },
-            )
-else:
-    st.info(f"Missing log file `{log_file}`.", icon=":material/info:")
+            ],
+            hide_index=True,
+            alt="Clustering validity metrics and post-hoc spreads for each clustering model",
+            column_config={
+                "model": st.column_config.TextColumn("Model", pinned=True),
+                "status": "Status",
+                "n_clusters": st.column_config.NumberColumn("k", format="%d"),
+                "silhouette": st.column_config.NumberColumn("Silhouette", format="%.4f"),
+                "davies_bouldin": st.column_config.NumberColumn("Davies-Bouldin", format="%.4f"),
+                "calinski_harabasz": st.column_config.NumberColumn("Calinski-Harabasz", format="%,.1f"),
+                "adr_spread_eur": st.column_config.NumberColumn("ADR spread", format="€%.2f"),
+                "cancel_spread_pp": st.column_config.NumberColumn("Cancel spread", format="%.2f pp"),
+                "mean_max_prob": st.column_config.NumberColumn("Mean confidence", format="percent"),
+            },
+        )
 
-if audit_df is not None:
-    with st.container(border=True):
-        st.subheader("Final winner audit", icon=":material/verified:")
-        st.caption(f"Post-selection chronological audit from `{audit_file}`.")
-        if task_key == "Regression (ADR)":
-            st.dataframe(
-                audit_df,
-                hide_index=True,
-                alt="Test error comparison between Tuned Ridge and Champion Hybrid Ridge + XGBoost",
-                column_config={
-                    "model": st.column_config.TextColumn("Model", pinned=True),
-                    "mae": st.column_config.NumberColumn("MAE", format="€%.2f"),
-                    "rmse": st.column_config.NumberColumn("RMSE", format="€%.2f"),
-                    "r2": st.column_config.NumberColumn("Test R2", format="%.4f"),
-                    "medae": st.column_config.NumberColumn("Median AE", format="€%.2f"),
-                    "p90_abs_err": st.column_config.NumberColumn("P90 abs err", format="€%.2f"),
-                    "wape_pct": st.column_config.NumberColumn("WAPE", format="%.2f%%"),
-                    "mean_residual": st.column_config.NumberColumn("Mean residual", format="€%.2f"),
-                    "residual_std": st.column_config.NumberColumn("Residual std", format="€%.2f"),
-                    "train_seconds": st.column_config.NumberColumn("Train time", format="%.2f s"),
-                },
-            )
-        else:
-            show_clustering_audit(
-                audit_df,
-                alt="Internal validity, ARI agreement, and ADR/cancellation spreads for clustering champions",
-            )
+
+if task_key == "Regression (ADR)":
+    show_regression_models()
+elif task_key == "Classification (IsCanceled)":
+    show_classification_models()
+else:
+    show_clustering_models()

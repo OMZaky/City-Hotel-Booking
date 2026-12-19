@@ -5,26 +5,34 @@ from common import (
     TABLES_DIR,
     bar_chart,
     booking_input_form,
-    load_csv_cached,
+    load_json_cached,
     select_model,
     show_figure,
 )
 from hotel_ml.inference import predict_adr
 from hotel_ml.registry import get_model_metrics
 
-st.caption("Predict nightly ADR using any registered regression model.")
+st.caption("Predict nightly ADR using any of the 5 unified regression models (85/15 GroupShuffleSplit).")
+
+DEPOSIT_OPTIONS = ["No Deposit", "Non Refund", "Refundable"]
 
 form_col, result_col = st.columns([1.35, 1.0], gap="medium")
 
 with form_col:
     booking_df = booking_input_form("adr")
+    deposit = st.selectbox("Deposit type (used only by Linear Regression)", DEPOSIT_OPTIONS, key="adr_deposit_type")
 
 with result_col.container(border=True):
     st.markdown("**Model selection and rate forecast**")
     spec, model = select_model("regression", "Regression model", key="adr_selected_model")
 
     if model is not None:
-        pred_adr = predict_adr(booking_df, model_id=spec.model_id, model=model)
+        if spec.model_id == "linear":
+            model_input_df = booking_df.copy()
+            model_input_df["DepositType"] = deposit
+        else:
+            model_input_df = booking_df
+        pred_adr = predict_adr(model_input_df, model_id=spec.model_id, model=model)
         total_nights = int(booking_df["StaysInWeekendNights"].iloc[0]) + int(
             booking_df["StaysInWeekNights"].iloc[0]
         )
@@ -48,19 +56,17 @@ with result_col.container(border=True):
             chart_alt = f"ADR decomposition: Ridge base {lin_val:.2f} EUR plus XGB residual {res_val:+.2f} EUR"
         else:
             delta_text = spec.model_family
-            splits_df = load_csv_cached(str(TABLES_DIR / "data_quality_split_diagnostics.csv"))
-            test_mean, test_median = pred_adr, pred_adr
-            if splits_df is not None and (splits_df["split"] == "test").any():
-                row = splits_df[splits_df["split"] == "test"].iloc[0]
-                test_mean = float(row["adr_mean"])
-                test_median = float(row["adr_median"])
+            summary = load_json_cached(str(TABLES_DIR / "app_split_summary.json")) or {}
+            ref = summary.get("regression_test_ref", {})
+            ref_mean = float(ref.get("adr_mean", pred_adr))
+            ref_median = float(ref.get("adr_median", pred_adr))
             chart_df = pd.DataFrame(
                 {
-                    "component": ["Predicted ADR", "2017 Test mean", "2017 Test median"],
-                    "eur": [round(pred_adr, 2), round(test_mean, 2), round(test_median, 2)],
+                    "component": ["Predicted ADR", "Reference mean", "Reference median"],
+                    "eur": [round(pred_adr, 2), round(ref_mean, 2), round(ref_median, 2)],
                 }
             )
-            chart_alt = f"Predicted ADR {pred_adr:.2f} EUR vs 2017 test mean {test_mean:.2f} EUR"
+            chart_alt = f"Predicted ADR {pred_adr:.2f} EUR vs reference mean {ref_mean:.2f} EUR"
 
         if r2_val is not None:
             r2_text = f"{r2_val:.4f}"
@@ -72,7 +78,7 @@ with result_col.container(border=True):
         elif mae_val is not None:
             r2_delta = f"MAE €{mae_val:.2f}"
         else:
-            r2_delta = "Chronological test"
+            r2_delta = "85/15 GroupShuffleSplit"
 
         st.metric(
             "Predicted nightly ADR",
@@ -105,23 +111,17 @@ with result_col.container(border=True):
 with st.expander("Approved 18-column input preview", icon=":material/table_chart:"):
     st.dataframe(booking_df, hide_index=True, alt="Validated 18-column booking feature row")
 
-fig_a, fig_b = st.columns(2)
+st.markdown(f"**How {spec.display_name} did on the 85/15 GroupShuffleSplit test set**")
+fig_a, fig_b = st.columns([1, 1.35])
 with fig_a.container(border=True, height="stretch"):
     show_figure(
-        "reg_hybrid_actual_vs_pred.png",
-        "Test actual versus predicted ADR (Hybrid Ridge + XGBoost)",
-        alt="Scatter plot of actual vs predicted ADR on the test split",
+        f"reg_{spec.model_id}_actual_vs_pred.png",
+        f"Actual versus predicted ADR on the test set ({spec.display_name})",
+        alt=f"Scatter plot of actual vs predicted ADR for {spec.display_name}",
     )
 with fig_b.container(border=True, height="stretch"):
     show_figure(
-        "reg_hybrid_residuals.png",
-        "Chronological test residual distribution",
-        alt="Residual distribution centered near zero across predicted ADR values",
-    )
-
-with st.container(border=True):
-    show_figure(
-        "reg_winner_monthly_drift.png",
-        "Monthly ADR drift tracking on 2017 chronological test arrivals",
-        alt="Monthly actual vs predicted ADR trajectory across 2017 arrival months",
+        f"reg_{spec.model_id}_residuals.png",
+        f"Test residual distribution and error spread ({spec.display_name})",
+        alt=f"Residual distribution and residuals vs predicted ADR for {spec.display_name}",
     )

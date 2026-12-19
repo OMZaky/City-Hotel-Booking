@@ -1,0 +1,28 @@
+{
+  "kmeans": {
+    "n_clusters": 4,
+    "noise_share": 0.0,
+    "silhouette": 0.6195862293243408,
+    "davies_bouldin": 0.5357800281673888,
+    "calinski_harabasz": 59165.17511158394,
+    "adr_spread_eur": 63.47,
+    "cancel_spread_pp": 38.57
+  },
+  "gmm": {
+    "n_clusters": 6,
+    "noise_share": 0.0,
+    "silhouette": 0.6024495959281921,
+    "davies_bouldin": 0.557949187642538,
+    "calinski_harabasz": 52118.44665064182,
+    "adr_spread_eur": 60.68,
+    "cancel_spread_pp": 40.97,
+    "mean_max_prob": 0.928
+  },
+  "agglomerative": {
+    "n_clusters": 5,
+    "noise_share": 0.0,
+    "silhouette": 0.6527199149131775,
+    "davies_bouldin": 0.48869727109178135,
+    "calinski_harabasz": 5861.03809769325
+  }
+}

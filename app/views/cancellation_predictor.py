@@ -109,7 +109,7 @@ with st.expander("Approved 18-column input preview", icon=":material/table_chart
     st.dataframe(booking_df, hide_index=True, alt="Validated 18-column booking feature row")
     st.caption(f"{spec.display_name} preprocessing: {CLF_PREP[spec.model_id]}. Columns it does not use are ignored.")
 
-st.markdown(f"**How {spec.display_name} did on the 2017 test bookings**")
+st.markdown(f"**How {spec.display_name} did on the 85/15 GroupShuffleSplit test set**")
 fig_a, fig_b = st.columns([1, 1.6])
 with fig_a.container(border=True, height="stretch"):
     show_figure(

@@ -8,7 +8,7 @@ def build_mlp():
     mlp = MLPRegressor(
         hidden_layer_sizes=(128,),
         activation="relu",
-        alpha=50.0,
+        alpha=1.0,
         batch_size=512,
         learning_rate_init=0.005,
         max_iter=150,
@@ -17,6 +17,6 @@ def build_mlp():
         random_state=42,
     )
     return Pipeline([
-        ("prep", make_linear_prep(include_year=False, min_agent_freq=100)),
+        ("prep", make_linear_prep(include_year=True, min_agent_freq=50)),
         ("model", NonNegativeRegressor(mlp, min_value=0.0)),
     ])
